@@ -53,11 +53,10 @@ try {
     valuation: valuation.response.industries,
   }, null, 2));
 
-  if (process.env.IFIND_ACCESS_TOKEN?.trim() || process.env.IFIND_REFRESH_TOKEN?.trim()) {
-    const ifind = await callMcpTool("ifind", "ifind_realtime_quote", { codes: "000001.SH", indicators: "latest" });
-    console.log(JSON.stringify(ifind, null, 2));
-  } else {
-    console.log("同花顺 iFinD：未配置令牌，跳过实时请求。MCP 握手已由 mcp:check 验证。");
+  if (process.env.HITHINK_FINANCE_API_KEY?.trim()) {
+    const board = await callMcpTool("hithink", "dragon_tiger");
+    if (!board.tradeDate || !board.org.length && !board.hot.length) throw new Error("同花顺龙虎榜没有可用披露");
+    console.log({ date: board.tradeDate, institutions: board.org.length, hotMoney: board.hot.length });
   }
 } finally {
   await closeMcpConnections();

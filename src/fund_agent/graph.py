@@ -6,6 +6,7 @@ from typing import Literal
 
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import Send
 
 from fund_agent.nodes import make_nodes
 from fund_agent.providers import (
@@ -55,20 +56,28 @@ def build_graph(
     builder.add_conditional_edges("validate_request", after_validation)
     builder.add_conditional_edges("collect_data", after_collection)
 
-    analysis_nodes = [
-        "analyze_market",
-        "analyze_fund",
-        "filter_news",
-        "analyze_valuation",
-        "analyze_risk",
-        "analyze_flows",
-    ]
+    def dispatch_specialists(state: FundAgentState) -> list[Send]:
+        """Fan out Supervisor assignments as isolated specialist branches."""
+        shared_context = {
+            "raw_snapshot": state["raw_snapshot"],
+            "data_quality": state["data_quality"],
+            "knowledge_context": state.get("knowledge_context", []),
+        }
+        return [
+            Send("specialist_agent", {**shared_context, "assignment": assignment})
+            for assignment in state["agent_plan"]
+        ]
+
+    def after_supervisor_merge(state: FundAgentState) -> Literal["score_factors", "generate_report"]:
+        return "generate_report" if state.get("errors") else "score_factors"
+
     builder.add_edge("assess_data_quality", "retrieve_knowledge")
-    for node in analysis_nodes:
-        builder.add_edge("retrieve_knowledge", node)
-    builder.add_edge(analysis_nodes, "score_factors")
-    builder.add_edge("score_factors", "deep_analysis")
-    builder.add_edge("deep_analysis", "generate_report")
+    builder.add_edge("retrieve_knowledge", "supervisor_plan")
+    builder.add_conditional_edges("supervisor_plan", dispatch_specialists, ["specialist_agent"])
+    builder.add_edge("specialist_agent", "supervisor_merge")
+    builder.add_conditional_edges("supervisor_merge", after_supervisor_merge)
+    builder.add_edge("score_factors", "supervisor_decision")
+    builder.add_edge("supervisor_decision", "generate_report")
     builder.add_edge("generate_report", END)
 
     return builder.compile(checkpointer=checkpointer or InMemorySaver())

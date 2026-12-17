@@ -1,12 +1,16 @@
 {
   "mcpServers": {
+    "pages": {
+      "command": "python",
+      "args": ["mcp/fund_pages.py"]
+    },
     "eastmoney": {
       "command": "python",
       "args": ["mcp/eastmoney_server.py"]
     },
-    "ifind": {
+    "hithink": {
       "command": "python",
-      "args": ["mcp/ifind_server.py"]
+      "args": ["mcp/hithink_server.py"]
     },
     "alipay": {
       "command": "python",

@@ -49,11 +49,11 @@ export function PortfolioMonitor({ funds, codes, selectedCode, loading, pendingF
 
   return <section className="portfolioPanel" id="portfolio">
     <header className="sectionHeading">
-      <div className="sectionTitle"><span className="sectionIcon blue"><Icon name="wallet"/></span><div><span className="eyebrow">MY WATCHLIST</span><h2>4 只持仓基金</h2></div></div>
+      <div className="sectionTitle"><span className="sectionIcon blue"><Icon name="wallet"/></span><div><span className="eyebrow">MY WATCHLIST</span><h2>我的持仓</h2></div></div>
       <div className="portfolioHeadingActions"><span className="sectionHint"><Icon name="refresh"/>正式净值按披露日更新</span><button type="button" className={editing ? "active" : ""} onClick={toggleEditor} aria-expanded={editing}><Icon name="swap"/>{editing ? "取消更改" : "更改持仓基金"}</button></div>
     </header>
     {editing && <form className="portfolioEditor" onSubmit={saveCodes}>
-      <div className="portfolioEditorIntro"><span className="slotPickerIcon"><Icon name="wallet"/></span><span><b>编辑四个监控位</b><small>输入新的六位基金代码，保存后会重新加载净值、风险、资讯和日报。</small></span></div>
+      <div className="portfolioEditorIntro"><span className="slotPickerIcon"><Icon name="wallet"/></span><span><b>编辑四个监控位</b><small>输入新的六位基金代码，保存后会重新加载净值、风险和资讯。</small></span></div>
       <div className="portfolioCodeFields">{[0, 1, 2, 3].map((index) => <label key={index}><span>位置 {index + 1}</span><input value={draftCodes[index] || ""} inputMode="numeric" maxLength={6} aria-label={`位置 ${index + 1} 基金代码`} onChange={(event) => { const value = event.target.value.replace(/\D/g, "").slice(0, 6); setDraftCodes((current) => current.map((code, currentIndex) => currentIndex === index ? value : code)); setEditError(""); }}/><small>{funds[index]?.name || "请输入基金代码"}</small></label>)}</div>
       <div className="portfolioEditorActions">{editError && <span role="alert"><Icon name="alert"/>{editError}</span>}<button type="button" onClick={toggleEditor}>取消</button><button type="submit" className="primary"><Icon name="check"/>保存并更新</button></div>
     </form>}
@@ -67,9 +67,8 @@ export function PortfolioMonitor({ funds, codes, selectedCode, loading, pendingF
         const active = fund.code === selectedCode;
         const tone = (fund.dayGrowth || 0) > 0 ? "up" : (fund.dayGrowth || 0) < 0 ? "down" : "";
         return <button type="button" className={`fundTile ${active ? "active" : ""}`} key={fund.code} onClick={() => onSelect(fund.code)} aria-pressed={active}>
-          <div className="fundTileTop"><span className="fundAvatar">{fund.name.slice(0, 1)}</span><span><b>{fund.name}</b><small>{fund.code} · {fund.type}</small></span><span className="slotNumber">{index + 1}</span>{active && <em>当前</em>}</div>
-          <div className="fundTileValue"><span><small>最新净值</small><strong>{fund.nav == null ? "--" : fund.nav.toFixed(4)}</strong></span><span><small>日涨跌</small><strong className={tone}>{percent(fund.dayGrowth)}</strong></span></div>
-          <footer><span><Icon name="calendar"/>{fund.date || "待披露"}</span><Icon name="arrowRight"/></footer>
+          <div className="fundTileTop"><span className="fundAvatar">{fund.name.slice(0, 1)}</span><span><b title={fund.name}>{fund.name}</b><small>{fund.code} · {fund.date || "未披露"}</small></span><span className="slotNumber">{index + 1}</span>{active && <em>当前</em>}</div>
+          <div className="fundTileValue"><span><small>{fund.type?.includes("货币") ? "万份收益" : "最新净值"}</small><strong>{fund.nav == null ? "--" : fund.nav.toFixed(4)}</strong></span><span><small>{fund.type?.includes("货币") ? "七日年化" : "日涨跌"}</small><strong className={tone}>{percent(fund.dayGrowth)}</strong></span></div>
         </button>;
       })}
     </div>

@@ -2,17 +2,23 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+import asyncio
 import json
 import re
 import time
 from typing import Any
+from threading import Lock, local
 
 import requests
 from mcp.server.fastmcp import FastMCP
 
 
 SERVER = FastMCP("guanlan-eastmoney", log_level="ERROR")
+QUOTES_POOL = ThreadPoolExecutor(max_workers=6)
+CST = timezone(timedelta(hours=8))
+THREAD_STATE = local()
 SESSION = requests.Session()
 SESSION.headers.update({"User-Agent": "Mozilla/5.0 Guanlan-Fund-Agent/1.0", "Accept": "application/json,text/plain,*/*", "Referer": "https://quote.eastmoney.com/"})
 QUOTE_URL = "https://push2delay.eastmoney.com/api/qt/stock/get"
@@ -36,11 +42,18 @@ FUND_CATALOG_CACHE: list[dict[str, str]] = []
 FUND_CATALOG_EXPIRES_AT = 0.0
 
 
+def _thread_session() -> requests.Session:
+    if not hasattr(THREAD_STATE, "session"):
+        THREAD_STATE.session = requests.Session()
+        THREAD_STATE.session.headers.update(SESSION.headers)
+    return THREAD_STATE.session
+
+
 def _request_json(url: str, params: dict[str, Any], timeout: float = 12, attempts: int = 3) -> dict[str, Any]:
     last_error: Exception | None = None
     for attempt in range(max(1, attempts)):
         try:
-            response = SESSION.get(url, params=params, timeout=timeout, headers={"Connection": "close"})
+            response = _thread_session().get(url, params=params, timeout=timeout, headers={"Connection": "close"})
             response.raise_for_status()
             payload = response.json()
             if not isinstance(payload, dict):
@@ -53,7 +66,15 @@ def _request_json(url: str, params: dict[str, Any], timeout: float = 12, attempt
     raise RuntimeError(f"东方财富行情请求失败：{last_error}")
 
 
+_catalog_lock = Lock()
+
+
 def _fund_catalog() -> list[dict[str, str]]:
+    with _catalog_lock:
+        return _load_fund_catalog()
+
+
+def _load_fund_catalog() -> list[dict[str, str]]:
     """读取东方财富全量基金目录，并在 MCP 进程内缓存六小时。"""
     global FUND_CATALOG_CACHE, FUND_CATALOG_EXPIRES_AT
     now = time.time()
@@ -63,7 +84,7 @@ def _fund_catalog() -> list[dict[str, str]]:
     last_error: Exception | None = None
     for attempt in range(3):
         try:
-            response = SESSION.get(
+            response = _thread_session().get(
                 FUND_CATALOG_URL,
                 params={"v": int(now // 21600)},
                 timeout=25,
@@ -178,6 +199,7 @@ def _quote(data: dict[str, Any], normalized_code: str) -> dict[str, Any]:
     code = normalized_code[2:]
     return {
         "code": normalized_code,
+        "quoteTimestamp": _optional_number(data.get("f124")) or None,
         "name": str(data.get("f58") or code),
         "now": _number(data.get("f43")),
         "open": _number(data.get("f46")),
@@ -194,7 +216,7 @@ def _quote(data: dict[str, Any], normalized_code: str) -> dict[str, Any]:
 
 
 def _quote_fields() -> str:
-    return "f13,f43,f44,f45,f46,f47,f48,f57,f58,f60,f170"
+    return "f124,f13,f43,f44,f45,f46,f47,f48,f57,f58,f60,f170"
 
 
 def _fund_code(code: str) -> str:
@@ -206,7 +228,7 @@ def _fund_code(code: str) -> str:
 
 def _fund_estimate(code: str) -> dict[str, Any] | None:
     url = FUND_ESTIMATE_URL.format(code=code)
-    response = SESSION.get(url, params={"rt": int(time.time() * 1000)}, timeout=12, headers={"Referer": f"https://fund.eastmoney.com/{code}.html"})
+    response = _thread_session().get(url, params={"rt": int(time.time() * 1000)}, timeout=5, headers={"Referer": f"https://fund.eastmoney.com/{code}.html"})
     response.raise_for_status()
     match = re.search(r"jsonpgz\((\{.*\})\)\s*;?", response.text.strip())
     if not match:
@@ -214,20 +236,20 @@ def _fund_estimate(code: str) -> dict[str, Any] | None:
     payload = json.loads(match.group(1))
     return {
         "name": payload.get("name"),
-        "officialNav": _number(payload.get("dwjz")),
+        "officialNav": _optional_number(payload.get("dwjz")),
         "officialNavDate": payload.get("jzrq"),
-        "estimatedNav": _number(payload.get("gsz")),
-        "estimatedGrowthPercent": _number(payload.get("gszzl")),
+        "estimatedNav": _optional_number(payload.get("gsz")),
+        "estimatedGrowthPercent": _optional_number(payload.get("gszzl")),
         "estimateTime": payload.get("gztime"),
         "estimateSource": url,
     }
 
 
 def _fund_official_nav(code: str) -> dict[str, Any]:
-    response = SESSION.get(
+    response = _thread_session().get(
         FUND_NAV_URL,
         params={"fundCode": code, "pageIndex": 1, "pageSize": 20, "startDate": "", "endDate": ""},
-        timeout=12,
+        timeout=5,
         headers={"Referer": f"https://fundf10.eastmoney.com/jjjz_{code}.html"},
     )
     response.raise_for_status()
@@ -239,10 +261,12 @@ def _fund_official_nav(code: str) -> dict[str, Any]:
     if not rows:
         raise RuntimeError("东方财富未返回该基金的正式净值")
     latest = rows[0]
+    if not latest.get("FSRQ") or not (_optional_number(latest.get("DWJZ")) or 0) > 0:
+        raise RuntimeError("缺少有效净值或日期")
     return {
-        "officialNav": _number(latest.get("DWJZ")),
-        "accumulatedNav": _number(latest.get("LJJZ")),
-        "officialGrowthPercent": _number(latest.get("JZZZL")),
+        "officialNav": _optional_number(latest.get("DWJZ")),
+        "accumulatedNav": _optional_number(latest.get("LJJZ")),
+        "officialGrowthPercent": _optional_number(latest.get("JZZZL")),
         "officialNavDate": latest.get("FSRQ"),
         "officialSource": f"https://fundf10.eastmoney.com/jjjz_{code}.html",
     }
@@ -254,9 +278,9 @@ def get_stock(code: str, source: str = "eastmoney") -> dict[str, Any]:
     if source not in {"eastmoney", "auto"}:
         raise ValueError("Python MCP 仅支持 eastmoney 数据源")
     normalized = _normalized_code(code)
-    payload = _request_json(QUOTE_URL, {"fltt": 2, "invt": 2, "secid": _secid(normalized), "fields": _quote_fields()})
+    payload = _request_json(QUOTE_URL, {"fltt": 2, "invt": 2, "secid": _secid(normalized), "fields": _quote_fields()}, timeout=4, attempts=2)
     data = payload.get("data")
-    if not isinstance(data, dict):
+    if not isinstance(data, dict) or not (_optional_number(data.get("f43")) or 0) > 0 or _optional_number(data.get("f170")) is None:
         raise RuntimeError("东方财富未返回该证券行情")
     return {"input": {"code": normalized, "source": "eastmoney"}, "response": {"stock": _quote(data, normalized)}}
 
@@ -269,8 +293,15 @@ def get_stocks(codes: list[str], source: str = "eastmoney") -> dict[str, Any]:
     if source not in {"eastmoney", "auto"}:
         raise ValueError("Python MCP 仅支持 eastmoney 数据源")
     normalized = [_normalized_code(code) for code in codes[:50]]
-    # 东方财富批量端点在不同线路返回的字段结构不一致；逐只调用稳定端点，避免错位行情。
-    quotes = [get_stock(code, "eastmoney")["response"]["stock"] for code in normalized]
+    def fetch_one(code):
+        try:
+            return get_stock(code, "eastmoney")["response"]["stock"]
+        except (RuntimeError, ValueError, requests.RequestException):
+            return None
+
+    quotes = [quote for quote in QUOTES_POOL.map(fetch_one, normalized) if quote]
+    if not quotes:
+        raise RuntimeError("东方财富未返回有效行情")
     return {"input": {"codes": normalized, "source": "eastmoney"}, "response": {"count": len(quotes), "stocks": quotes}}
 
 
@@ -281,21 +312,12 @@ def get_global_indices(market: str = "us") -> dict[str, Any]:
     secids = GLOBAL_INDEX_SECIDS.get(region)
     if not secids:
         raise ValueError("market 当前仅支持 us")
-    payload = _request_json(HOLDINGS_QUOTE_URL, {
-        "fltt": 2,
-        "invt": 2,
-        "secids": ",".join(secids),
-        "fields": "f2,f3,f4,f5,f6,f12,f13,f14,f15,f16,f17,f18",
-        "_": int(time.time() * 1000),
-    }, timeout=6, attempts=2)
-    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    rows = _rows(data.get("diff"))
-    by_code = {str(row.get("f12") or ""): row for row in rows}
+    by_code = _holding_rows([{"code": secid.split(".", 1)[1], "secid": secid} for secid in secids])
     indices = []
     for secid in secids:
         code = secid.split(".", 1)[1]
         row = by_code.get(code)
-        if not row or _optional_number(row.get("f2")) is None:
+        if not row or _optional_number(row.get("f2")) is None or _optional_number(row.get("f3")) is None:
             continue
         now = _number(row.get("f2"))
         previous = _number(row.get("f18"))
@@ -327,6 +349,45 @@ def get_global_indices(market: str = "us") -> dict[str, Any]:
     }
 
 
+def _single_holding_row(item):
+    """Adapt the single-security field layout to the batch schema."""
+    try:
+        payload = _request_json(QUOTE_URL, {
+            "fltt": 2, "invt": 2, "secid": item["secid"],
+            "fields": _quote_fields() + ",f162,f164,f167,f169",
+        }, timeout=3, attempts=1)
+    except RuntimeError:
+        return None
+    data = payload.get("data") or {}
+    if str(data.get("f57")) != item["code"] or not (_optional_number(data.get("f43")) or 0) > 0:
+        return None
+    fields = {"f2": "f43", "f3": "f170", "f4": "f169", "f5": "f47", "f6": "f48",
+              "f12": "f57", "f14": "f58", "f15": "f44", "f16": "f45", "f17": "f46",
+              "f18": "f60", "f9": "f162", "f115": "f164", "f23": "f167"}
+    return {key: data.get(field) for key, field in fields.items()}
+
+
+def _holding_rows(normalized, valuation=False):
+    try:
+        payload = _request_json(HOLDINGS_QUOTE_URL, {
+            "fltt": 2, "invt": 2,
+            "secids": ",".join(item["secid"] for item in normalized),
+            "fields": "f2,f3,f4,f5,f6,f9,f12,f13,f14,f15,f16,f17,f18,f23,f115",
+            "_": int(time.time() * 1000),
+        }, timeout=3, attempts=1)
+    except RuntimeError:
+        payload = {}
+    data = payload.get("data") or {}
+    rows = {str(row.get("f12")): row for row in _rows(data.get("diff"))}
+    required = ("f9", "f115", "f23") if valuation else ("f2",)
+    missing = [item for item in normalized if not any(
+        _optional_number(rows.get(item["code"], {}).get(key)) is not None for key in required)]
+    for row in QUOTES_POOL.map(_single_holding_row, missing):
+        if row:
+            rows[row["f12"]] = row
+    return rows
+
+
 @SERVER.tool()
 def get_a_share_quotes(codes: list[str]) -> dict[str, Any]:
     """批量获取基金公开持仓中的 A 股实时价格与当日涨跌。"""
@@ -345,20 +406,14 @@ def get_a_share_quotes(codes: list[str]) -> dict[str, Any]:
             "input": {"codes": []},
             "response": {"quotes": [], "retrievedAt": datetime.now(timezone.utc).isoformat(), "notice": "没有可映射的六位 A 股代码。"},
         }
-    payload = _request_json(HOLDINGS_QUOTE_URL, {
-        "fltt": 2,
-        "invt": 2,
-        "secids": ",".join(item["secid"] for item in normalized),
-        "fields": "f2,f3,f4,f5,f6,f12,f13,f14,f15,f16,f17,f18",
-        "_": int(time.time() * 1000),
-    }, timeout=6, attempts=2)
-    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    by_code = {str(row.get("f12") or ""): row for row in _rows(data.get("diff"))}
+    by_code = _holding_rows(normalized)
+    if not by_code:
+        raise RuntimeError("批量与单股行情均未返回可用报价")
     quotes = []
     for item in normalized:
         row = by_code.get(item["code"])
         price = _optional_number(row.get("f2")) if row else None
-        if row is None or price is None:
+        if row is None or price is None or price <= 0:
             continue
         previous = _optional_number(row.get("f18"))
         quotes.append({
@@ -374,6 +429,8 @@ def get_a_share_quotes(codes: list[str]) -> dict[str, Any]:
             "volume": _optional_number(row.get("f5")),
             "amount": _optional_number(row.get("f6")),
         })
+    if not quotes:
+        raise RuntimeError("暂无持仓股票报价")
     return {
         "input": {"codes": [item["code"] for item in normalized]},
         "response": {
@@ -424,6 +481,16 @@ def search_stocks(query: str, source: str = "eastmoney") -> dict[str, Any]:
         prefix = "SH" if market in {"1", "SH", "sh"} else "SZ"
         results.append({"code": prefix + security_code, "name": row.get("Name") or row.get("SecurityName"), "type": row.get("SecurityTypeName")})
     return {"input": {"query": query, "source": "eastmoney"}, "response": {"count": len(results), "stocks": results}}
+
+
+@SERVER.tool()
+async def fund_catalog_labels(codes: list[str]) -> dict:
+    """仅从已有的全量目录补全基金简称，无需逐只调用联想接口。"""
+    if not 1 <= len(codes) <= 20 or not all(re.fullmatch(r"\d{6}", code) for code in codes):
+        raise ValueError("请输入 1 至 20 个六位基金代码")
+    wanted = set(codes)
+    catalog = await asyncio.to_thread(_fund_catalog)
+    return {"labels": {row["code"]: row["name"] for row in catalog if row["code"] in wanted}}
 
 
 @SERVER.tool()
@@ -495,34 +562,48 @@ def inspect_stock(code: str, source: str = "eastmoney") -> dict[str, Any]:
     return {"input": result["input"], "response": {"status": "success", "provider": "eastmoney-python", "stock": result["response"]["stock"], "checkedAt": datetime.now(timezone.utc).isoformat()}}
 
 
+def _fresh_estimate(estimate, official_date, now):
+    if not estimate or not (estimate.get("estimatedNav") or 0) > 0:
+        return False
+    try:
+        stamp = datetime.fromisoformat(str(estimate["estimateTime"]))
+        stamp = stamp.astimezone(CST) if stamp.tzinfo else stamp.replace(tzinfo=CST)
+    except (KeyError, ValueError):
+        return False
+    now = now.astimezone(CST)
+    minute = now.hour * 60 + now.minute
+    start = 570 if 570 <= minute < 690 else 780 if 780 <= minute < 900 else None
+    return bool(start is not None and now.weekday() < 5 and now.date() == stamp.date()
+                and str(official_date) < stamp.date().isoformat()
+                and stamp.hour * 60 + stamp.minute >= start
+                and 0 <= (now - stamp).total_seconds() <= 600)
+
+
 @SERVER.tool()
 def get_fund_info(code: str) -> dict[str, Any]:
     """获取东方财富基金正式净值与盘中估算净值，二者严格分开。"""
     normalized = _fund_code(code)
-    estimate = None
+    estimate_job = QUOTES_POOL.submit(_fund_estimate, normalized)
+    official_job = QUOTES_POOL.submit(_fund_official_nav, normalized)
     try:
-        estimate = _fund_estimate(normalized)
+        estimate = estimate_job.result()
     except (requests.RequestException, ValueError, json.JSONDecodeError):
         estimate = None
     try:
-        official = _fund_official_nav(normalized)
+        official = official_job.result()
     except (requests.RequestException, ValueError, json.JSONDecodeError, RuntimeError):
         if not estimate or not estimate.get("officialNav") or not estimate.get("officialNavDate"):
             raise RuntimeError("东方财富暂未返回该基金的正式净值")
         official = {
             "officialNav": estimate["officialNav"],
-            "accumulatedNav": 0.0,
-            "officialGrowthPercent": 0.0,
+            "accumulatedNav": None,
+            "officialGrowthPercent": None,
             "officialNavDate": estimate["officialNavDate"],
             "officialSource": f"https://fund.eastmoney.com/{normalized}.html",
         }
-    estimate_time = estimate.get("estimateTime") if estimate else None
-    local_now = datetime.now()
-    today = local_now.strftime("%Y-%m-%d")
-    minute_of_day = local_now.hour * 60 + local_now.minute
-    is_intraday = bool(estimate_time and str(estimate_time).startswith(today) and local_now.weekday() < 5 and 570 <= minute_of_day <= 905)
+    is_intraday = _fresh_estimate(estimate, official["officialNavDate"], datetime.now(CST))
     estimate_fields = {}
-    if estimate:
+    if is_intraday:
         estimate_fields = {
             key: estimate[key]
             for key in ("name", "estimatedNav", "estimatedGrowthPercent", "estimateTime", "estimateSource")
@@ -786,15 +867,7 @@ def get_holdings_valuation(holdings: list[dict[str, Any]]) -> dict[str, Any]:
             },
         }
 
-    payload = _request_json(HOLDINGS_QUOTE_URL, {
-        "fltt": 2,
-        "invt": 2,
-        "secids": ",".join(item["secid"] for item in normalized),
-        "fields": "f2,f3,f9,f12,f13,f14,f23,f115",
-        "_": int(time.time() * 1000),
-    }, timeout=5, attempts=1)
-    data = payload.get("data") if isinstance(payload.get("data"), dict) else {}
-    quote_by_code = {str(row.get("f12") or ""): row for row in _rows(data.get("diff"))}
+    quote_by_code = _holding_rows(normalized, valuation=True)
     securities = []
     for item in normalized:
         row = quote_by_code.get(item["code"], {})

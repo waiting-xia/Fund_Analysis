@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, KeyboardEvent } from "react";
+import type { FormEvent, KeyboardEvent, RefObject } from "react";
 import { fetchAIAnalysis, fetchAIChat } from "../api";
 import { Icon } from "./Icon";
-import type { AIAnalysisResponse, AIChatMessage, InvestorMemory } from "../types";
+import type { AIAnalysisResponse, AIChatMessage, InvestorMemory, FundData } from "../types";
+
+import { SignalEngine } from "./SignalEngine";
+import { percent } from "../performance";
 
 type AnalysisStatus = "idle" | "loading" | "done" | "error";
 
@@ -13,12 +16,6 @@ interface InformationMeta {
   knowledgeSources: string[];
 }
 
-const researchSteps = [
-  { index: "01", icon: "database" as const, title: "事实证据", detail: "近期公告、新闻与净值" },
-  { index: "02", icon: "holdings" as const, title: "组合画像", detail: "估值、风险与公开持仓" },
-  { index: "03", icon: "layers" as const, title: "理论检索", detail: "本地金融理论 RAG" },
-  { index: "04", icon: "target" as const, title: "操作结论", detail: "买入 / 持有 / 减仓 / 卖出" },
-];
 
 type ActionRecommendation = AIAnalysisResponse["actionRecommendation"];
 
@@ -84,10 +81,15 @@ function analysisWithoutDecisionHeader(content: string) {
     .trim();
 }
 
-export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHeld: boolean; sectors?: string[] }) {
+export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, outdated }: {
+  fund: FundData; dialog: RefObject<HTMLDialogElement | null>; isHeld: boolean; sectors?: string[]; estimateTime?: string; outdated: boolean;
+}) {
+  const { code, name, quant, latest: { date: asOf } } = fund;
+  const basis = useRef<HTMLDialogElement>(null);
   const [status, setStatus] = useState<AnalysisStatus>("idle");
   const [analysis, setAnalysis] = useState("");
   const [model, setModel] = useState("OpenAI-compatible");
+  const [evidence, setEvidence] = useState<{ asOf: string; estimateTime: string | null }>();
   const [generatedAt, setGeneratedAt] = useState<Date | null>(null);
   const [recommendation, setRecommendation] = useState<ActionRecommendation | null>(null);
   const [informationMeta, setInformationMeta] = useState<InformationMeta>({
@@ -106,11 +108,11 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
 
   useEffect(() => {
     if (recordedSectorQuery.current || !sectorKey) return;
-    recordedSectorQuery.current = true;
     try {
       const lastQuery = JSON.parse(localStorage.getItem(MEMORY_QUERY_KEY) || "null") as { code?: string; recordedAt?: number } | null;
       if (lastQuery?.code === code && Date.now() - Number(lastQuery.recordedAt || 0) < 30 * 60 * 1000) return;
       const timer = window.setTimeout(() => {
+        recordedSectorQuery.current = true;
         setMemory((current) => {
           const counts = new Map(current.frequentSectors.map((item) => [item.name, item.count]));
           for (const sector of sectorKey.split("|")) {
@@ -155,7 +157,8 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
       setAnalysis(result.analysis);
       setRecommendation(result.actionRecommendation);
       setModel(result.model);
-      setGeneratedAt(new Date());
+      setGeneratedAt(new Date(result.createdAt));
+      setEvidence(result);
       setInformationMeta({
         count: result.recentInformationCount || 0,
         asOf: result.recentInformationAsOf,
@@ -190,13 +193,7 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
         role: "assistant",
         content: result.reply,
       }]);
-      setModel(result.model);
-      setInformationMeta((current) => ({
-        count: result.recentInformationCount ?? current.count,
-        asOf: result.recentInformationAsOf ?? current.asOf,
-        knowledgeCount: result.knowledgeCount ?? current.knowledgeCount,
-        knowledgeSources: result.knowledgeSources ?? current.knowledgeSources,
-      }));
+
     } catch (reason) {
       setChatError(reason instanceof Error ? reason.message : "对话服务暂时不可用");
     } finally {
@@ -211,20 +208,53 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
     }
   };
 
-  return <article className="aiWorkbench" id="ai-panel">
+  const changed = outdated || (evidence && (evidence.asOf !== asOf || (evidence.estimateTime || undefined) !== estimateTime));
+  const current = !changed && status === "done" && recommendation;
+  const open = () => dialog.current?.showModal();
+  return <>
+    <article className="sheet decisionSheet" id="ai-panel">
+      <header className="sheetTitle"><h2><Icon name="fileText"/>决策依据</h2><time>净值截至 {asOf}</time></header>
+      <dl className="evidenceList">
+        <div><dt>{quant ? "动量" : "收益"}</dt><dd>{quant ?
+          `近 20 日 ${percent(quant.r20)}，近 60 日 ${percent(quant.r60)}` :
+          `万份收益 ${fund.latest.nav.toFixed(4)}，七日年化 ${percent(fund.latest.dayGrowth, false)}`}</dd></div>
+        <div><dt>风险</dt><dd>{fund.stale || outdated ? "历史数据待更新，暂不判断当前方向。" : !quant
+          ? "七日年化不代表未来实际收益。" : quant.drawdown == null
+          ? "样本不足，暂不计算 60 日回撤。" : `距 60 日高点回撤 ${percent(quant.drawdown)}${sectors[0] ? "，第一行业：" + sectors[0] : ""}`}</dd></div>
+        <div><dt>复核</dt><dd>{quant?.review ?? "对照近期每万份收益，核实申赎安排。"}</dd></div>
+      </dl>
+      <div className="researchCall" aria-live="polite">
+        <b>{current ? "研究判断" : "量化观察"}</b>
+        <span>{current ? (current.action === "持有" && !isHeld ? "维持空仓" : current.action)
+          : changed ? "待更新" : quant?.headline ?? "关注收益稳定性"}</span>
+        {current && <small>置信度{current.confidence}</small>}
+        {status === "loading" && <small>分析中…</small>}
+      </div>
+      <footer>
+        <button className="textButton" onClick={() => basis.current?.showModal()}>查看依据 <Icon name="arrowRight"/></button>
+        <button className="paperButton" onClick={open}><Icon name="chat"/>{current ? "追问助手" : "研究助手"}</button>
+      </footer>
+    </article>
+    <dialog className="paperDialog basisDialog" ref={basis} aria-label="量化依据">
+      <button className="circleButton dismiss" aria-label="关闭" onClick={() => basis.current?.close()}><Icon name="close"/></button>
+      <SignalEngine fund={fund} onAnalyze={() => { basis.current?.close(); open(); }}/>
+    </dialog>
+    <dialog className="paperDialog assistantDialog" ref={dialog} aria-label="研究助手">
+    <article className="aiWorkbench">
     <header className="aiWorkbenchHead">
       <div className="aiResearchTarget">
         <span className="aiFundCode">{code}</span>
-        <div><small>研究对象</small><b>当前基金证据工作区</b></div>
+        <div><small>智能分析</small><b>{name}</b></div>
       </div>
       <div className="aiEngineMeta">
         <small>分析引擎</small>
         <span><i/>{model}</span>
       </div>
+      <button className="circleButton" aria-label="关闭" onClick={() => dialog.current?.close()}><Icon name="close"/></button>
     </header>
 
-    <section className="aiMemory">
-      <header><div><Icon name="bookmark"/><span><b>投资偏好记忆</b><small>保存在当前浏览器，每轮分析自动调用</small></span></div><em>LONG-TERM MEMORY</em></header>
+    <details className="aiMemory">
+      <summary>投资偏好记忆 · {memory.riskPreference} / {memory.investmentHorizon} / {memory.executionPreference}</summary>
       <div className="aiMemorySettings">
         <label><span>风险偏好</span><select value={memory.riskPreference} onChange={(event) => updateMemory("riskPreference", event.target.value as InvestorMemory["riskPreference"])}><option>保守</option><option>稳健</option><option>进取</option></select></label>
         <label><span>投资周期</span><select value={memory.investmentHorizon} onChange={(event) => updateMemory("investmentHorizon", event.target.value as InvestorMemory["investmentHorizon"])}><option>短线</option><option>波段</option><option>中长期</option></select></label>
@@ -232,33 +262,12 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
         <div className="aiMemorySectors"><span>常查板块</span><div>{memory.frequentSectors.length ? memory.frequentSectors.slice(0, 5).map((sector) => <i key={sector.name}>{sector.name}<small>{sector.count}</small></i>) : <em>查询基金后自动积累</em>}</div></div>
       </div>
       <p><Icon name="info"/>模型会据此调整分批比例、观察周期和触发条件；偏好与风险冲突时仍以风险约束优先。</p>
-    </section>
+    </details>
 
-    {status === "idle" && <div className="aiIdleLayout">
-      <section className="aiBrief">
-        <span className="aiKicker">RESEARCH BRIEF</span>
-        <h3>基于当前公开证据，生成结构化研究判断</h3>
-        <p>系统按证据层级组织数据、理论与推断，不使用知识库内容替代基金的最新事实。</p>
-        <div className="aiPipeline">
-          {researchSteps.map((step) => <article key={step.index}>
-            <div><span>{step.index}</span><Icon name={step.icon}/></div>
-            <b>{step.title}</b>
-            <small>{step.detail}</small>
-          </article>)}
-        </div>
-      </section>
-
-      <aside className="aiActionPanel">
-        <span className="aiActionLabel">本次分析范围</span>
-        <dl>
-          <div><dt>数据边界</dt><dd>当前基金与最新公开信息</dd></div>
-          <div><dt>操作结论</dt><dd>买入 / 持有 / 减仓 / 卖出四选一</dd></div>
-          <div><dt>执行约束</dt><dd>分批方式 / 观察周期 / 失效条件</dd></div>
-          <div><dt>引用规范</dt><dd>标记资讯来源与理论章节</dd></div>
-        </dl>
-        <button type="button" onClick={run}>开始深度分析<Icon name="arrowRight"/></button>
-        <small><Icon name="shield"/>模型会给出明确研究动作，但不会自动执行交易</small>
-      </aside>
+    {status === "idle" && <div className="briefStart">
+      <div><h3>哪些变化值得调整仓位？</h3>
+      <p>结合净值、重仓股行情、公告和新闻，给出判断依据、反向证据和下一次复核条件。</p></div>
+      <button type="button" onClick={run}>生成分析与追问<Icon name="arrowRight"/></button>
     </div>}
 
     {status === "loading" && <div className="aiLoadingPanel">
@@ -272,7 +281,9 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
         <div><span className="aiKicker">RESEARCH OUTPUT</span><h3>结构化研究结论</h3></div>
         {generatedAt && <time>{generatedAt.toLocaleString("zh-CN", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</time>}
       </div>
-      {recommendation && <section className={`aiDecision ${actionTone(recommendation.action)}`}>
+      {evidence && <p className="evidenceDate">历史净值截至 {evidence.asOf}{evidence.estimateTime && ` · 估算 ${evidence.estimateTime}`}</p>}
+      {changed && <p className="dataWarning">当前数据与分析快照不同，请重新分析。</p>}
+      {current && recommendation && <section className={`aiDecision ${actionTone(recommendation.action)}`}>
         <div className="aiDecisionPrimary"><span>当前操作建议</span><strong>{recommendation.action}</strong></div>
         <dl><div><dt>建议置信度</dt><dd>{recommendation.confidence}</dd></div><div><dt>判断视角</dt><dd>{recommendation.perspective}</dd></div></dl>
         <small><Icon name="info"/>基于当前公开数据与模型推理，不会自动执行交易</small>
@@ -282,7 +293,7 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
         {informationMeta.knowledgeCount > 0 && <div className="aiEvidence"><Icon name="layers"/><span><b>{informationMeta.knowledgeCount} 条理论依据</b>{informationMeta.knowledgeSources.length ? informationMeta.knowledgeSources.slice(0, 3).join("、") : "本地金融理论知识库"}</span></div>}
       </div>
       <div className="ai-content">{analysisWithoutDecisionHeader(analysis)}</div>
-      <footer className="aiResultActions"><small>结论基于本次数据快照，数据变化后应重新评估。</small><button type="button" onClick={run}><Icon name="refresh"/>重新分析</button></footer>
+      <footer className="aiResultActions"><small>结论基于本次数据快照，数据变化后应重新评估。</small><button type="button" onClick={run} disabled={chatSending}><Icon name="refresh"/>重新分析</button></footer>
       <section className="aiConversation">
         <header>
           <div><span><Icon name="sparkles"/></span><div><small>CONTEXTUAL DIALOGUE</small><h4>追问当前研究结论</h4></div></div>
@@ -318,5 +329,7 @@ export function AIAnalysis({ code, isHeld, sectors = [] }: { code: string; isHel
       <div><small>ANALYSIS REQUEST FAILED</small><b>智能分析暂不可用</b><p>{error}</p></div>
       <button type="button" onClick={run}><Icon name="refresh"/>重新尝试</button>
     </div>}
-  </article>;
+    </article>
+    </dialog>
+  </>;
 }

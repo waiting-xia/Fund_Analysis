@@ -1,6 +1,7 @@
 import type { SVGProps } from "react";
 
 export type IconName =
+  | "bars" | "pie" | "scale" | "star" | "download" | "chat" | "expand" | "close" | "calculator"
   | "dashboard"
   | "pulse"
   | "chart"
@@ -41,6 +42,15 @@ export type IconName =
 
 export function Icon({ name, className, ...props }: SVGProps<SVGSVGElement> & { name: IconName }) {
   const content: Record<IconName, React.ReactNode> = {
+    bars: <><rect x="3" y="12" width="3.5" height="9" rx=".8"/><rect x="10" y="7" width="3.5" height="14" rx=".8"/><rect x="17" y="3" width="3.5" height="18" rx=".8"/></>,
+    pie: <path d="M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8Z"/>,
+    scale: <path d="M3 5h18M12 3v18M8 21h8M5 5 1.5 15a4.5 4.5 0 0 0 7 0ZM19 5l-3.5 10a4.5 4.5 0 0 0 7 0Z"/>,
+    star: <path d="m12 2 3.1 6.35 7 1-5.05 4.93 1.2 6.95L12 18l-6.25 3.23 1.2-6.95L1.9 9.35l7-1Z"/>,
+    download: <path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/>,
+    chat: <path d="M21.5 11c0 4.7-4.1 8-9.5 8a12 12 0 0 1-3.1-.4L4 21l1.3-4.4A7.3 7.3 0 0 1 2.5 11C2.5 6.5 6.7 3 12 3s9.5 3.5 9.5 8Z"/>,
+    expand: <path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/>,
+    close: <path d="m5 5 14 14M19 5 5 19"/>,
+    calculator: <><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 7h8M8 12h.1M12 12h.1M16 12h.1M8 17h.1M12 17h.1M16 17h.1"/></>,
     dashboard: <><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></>,
     pulse: <><path d="M3 12h4l2.2-5 4.1 10 2.2-5H21"/><path d="M4 5.5A9 9 0 0 1 20 7M20 18.5A9 9 0 0 1 4 17" opacity=".42"/></>,
     chart: <><path d="M4 19V5M4 19h16"/><path d="m7 15 3.2-3.5 3 2.1L19 7"/></>,

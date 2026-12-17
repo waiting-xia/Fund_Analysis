@@ -1,0 +1,83 @@
+/* Portfolio, market, risk and assistant details below the research sheet. */
+.marketPanel { margin: 0; }
+.sectionHeading { padding: 12px 18px; min-height: 0; flex-wrap: wrap; gap: 10px; }
+.sectionHeading .eyebrow, .cardHeader small, .marketIndexGrid small, .slotNumber, .fundAvatar, .portfolioHeadingActions .sectionHint { display: none; }
+.sectionTitle h2, .workspace .cardHeader h2 { font-size: 16px !important; margin: 0; }
+.sectionIcon, .cardIcon { width: 30px; height: 30px; border-radius: 9px; }
+.marketIndexGrid { padding: 12px 0; gap: 0; }
+.marketIndexGrid article, .marketIndexGrid article.leadIndex, .marketIndexGrid article:nth-child(n+4) {
+  display: grid; border: 0; border-right: 1px solid #e5ebf3; background: transparent; border-radius: 0; padding: 0 clamp(12px,1.4vw,22px); gap: 3px 5px;
+}
+.marketIndexGrid article:last-child { border-right: none; }
+.marketIndexGrid article > span { font-size: 13px; align-self: center; }
+.marketIndexGrid strong { font-size: 19px; }
+.marketIndexGrid code { font-size: 11px; color: var(--muted); }
+.portfolioPanel { background: transparent; border: 0; box-shadow: none; margin-top: 8px; }
+.portfolioPanel .sectionHeading { border: 0; padding: 8px 0; }
+.portfolioCards { padding: 0; }
+.fundTile { min-height: 0; width: 100%; padding: 13px 16px; gap: 10px; border-radius: 12px; box-shadow: var(--shadow); }
+.fundTile.active { border-color: #4680db; background: #f7fbff; box-shadow: inset 0 0 0 1px #4680db; }
+.fundTileTop, .fundTileValue { width: 100%; }
+.fundTileTop b { color: #233856; }
+.fundTileTop small { margin: 2px 0 0; color: var(--muted); }
+.fundTileTop em { font-size: 11px; border-radius: 6px; }
+.fundTileValue { margin: 0; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.fundTileValue > span { display: flex; align-items: baseline; gap: 6px; }
+.fundTileValue > span + span { padding: 0; border: none; }
+.fundTileValue strong { margin: 0; font-size: 16px; }
+.fundTileValue small { color: var(--muted); }
+.dataWarning { background: #fff6e5; color: #855013; margin: 10px 0; padding: 9px 14px; border-radius: 8px; }
+.factorLine { display: flex; align-items: center; gap: 8px; }
+.factorLine meter { margin-left: auto; width: 28%; }
+.briefStart, .briefStart button { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.briefStart { justify-content: space-between; }
+.aiWorkbench { margin: 0; border: 0; }
+.aiWorkbenchHead { flex-wrap: wrap; padding: 14px 20px; }
+.aiMemory { margin: 10px 20px 0; border: none; background: none; padding: 0; }
+.aiMemory summary { font-size: 13px; color: #35567d; }
+.briefStart { padding: 16px 20px 20px; }
+.briefStart h3, .briefStart p { margin: 0; }
+.briefStart p, .evidenceDate { color: var(--muted); }
+.briefStart button { color: white; background: var(--blue); padding: 12px 18px; border: none; border-radius: 9px; font-weight: 650; }
+.briefStart button:hover { background: #184caa; }
+.workspace .ai-content { font-size: 15px !important; overflow-wrap: anywhere; }
+.liveMeta, .holdingChanges .cardHeader { flex-wrap: wrap; row-gap: 6px; }
+.changeList { max-height: 354px; overflow-y: auto; }
+.changeList > div { grid-template-columns: 28px minmax(0,1fr) minmax(94px,auto) auto; }
+.changeList span:nth-child(2) { overflow-wrap: anywhere; }
+.allocations { margin: 14px 18px 10px; }
+.allocations header { display: flex; align-items: baseline; gap: 4px 10px; justify-content: space-between; flex-wrap: wrap; font-size: 13px; }
+.allocations a, .holdingChanges .cardHeader a, .industryContext a { color: #40628d; font-size: 12px; text-decoration: none; }
+.allocations a:hover, .holdingChanges .cardHeader a:hover, .industryContext a:hover { text-decoration: underline; }
+.allocations dl { margin: 10px 0 4px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(102px,100%),1fr)); gap: 8px; }
+.allocations dl > div { padding: 8px 10px; background: #f4f7fb; border-radius: 8px; }
+.allocations dd { margin: 2px 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.allocations dt, .allocations small, .allocations p { color: var(--muted); }
+.allocations p { margin: 4px 0 0; }
+.contribution { background: #f3f7fd; padding: 12px 16px; margin: 12px 16px 0; border-radius: 9px; display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 13px; }
+.contribution small { color: var(--muted); width: 100%; }
+.newsMode, .valuationPeers, .chartFootnote { flex-wrap: wrap; }
+.newsMode button { margin: 0; border-color: var(--line); color: #455f7b; background: white; }
+.newsMode button[aria-pressed=true] { color: #174d9b; border-color: #c7dcff; background: #eaf3ff; }
+@media (max-width: 1180px) {
+  .marketIndexGrid, .marketIndexGrid.usIndices { display: flex; overflow-x: auto; }
+  .marketIndexGrid article { flex: 1 0 180px; }
+  .portfolioCards { gap: 8px; }
+  .fundTile { padding: 12px; }
+}
+@media (max-width: 960px) {
+  .insightGrid { grid-template-columns: minmax(0,1fr); }
+  .portfolioCards { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (max-width: 640px) {
+  .fundTileTop em, .fundTileValue small, .aiEngineMeta { display: none; }
+  .fundTileValue strong { font-size: 14px; }
+  .marketHeading { gap: 6px; }
+  .sectionHeading, .cardHeader { flex-wrap: wrap; }
+  .changeList > div { grid-template-columns: minmax(0,1fr) auto; padding-block: 9px; gap: 4px 8px; }
+  .changeList > div > strong { grid-column: 1 / -1; }
+  .correlationHead { flex-wrap: wrap; }
+  .changeMark { display: none; }
+  .valuationMetrics { padding-inline: 10px; grid-template-columns: repeat(3,minmax(0,1fr)); }
+  .valuationMetrics > div { padding: 8px; overflow-wrap: anywhere; }
+}

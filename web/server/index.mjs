@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { extname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleApi, startReportScheduler } from "./fund-service.mjs";
-import { closeMcpConnections } from "./mcp-client.mjs";
+import { closeMcpConnections, prepareFinancialProvider } from "./mcp-client.mjs";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
 const dist = join(root, "dist");
@@ -58,6 +58,7 @@ export function createAppServer() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const port = Number(process.env.PORT || 8787);
+  void prepareFinancialProvider();
   const reportScheduler = startReportScheduler(process.env);
   const server = createAppServer().listen(port, "0.0.0.0", () => console.log(`Guanlan Fund AI: http://localhost:${port}`));
   const shutdown = async () => {

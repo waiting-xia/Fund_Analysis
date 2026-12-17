@@ -12,7 +12,9 @@ test("connects Eastmoney and local RAG while skipping unconfigured optional prov
   try {
     const status = await getMcpStatus();
     const eastmoney = status.providers.find((item) => item.provider === "eastmoney");
-    const ifind = status.providers.find((item) => item.provider === "ifind");
+    const pages = status.providers.find((item) => item.provider === "pages");
+    if (pages.configured) assert.ok(pages.tools.includes("get_public_fund_page"));
+    const hithink = status.providers.find((item) => item.provider === "hithink");
     const alipay = status.providers.find((item) => item.provider === "alipay");
     const rag = status.providers.find((item) => item.provider === "rag");
     assert.equal(eastmoney?.connected, true);
@@ -20,9 +22,10 @@ test("connects Eastmoney and local RAG while skipping unconfigured optional prov
     assert.ok(eastmoney?.tools.includes("get_holdings_valuation"));
     assert.ok(eastmoney?.tools.includes("get_global_indices"));
     assert.ok(eastmoney?.tools.includes("get_a_share_quotes"));
-    assert.equal(ifind?.connected, false);
-    assert.equal(ifind?.configured, false);
-    assert.deepEqual(ifind?.tools, []);
+    assert.equal(hithink.configured, Boolean(process.env.HITHINK_FINANCE_API_KEY?.trim()));
+    assert.equal(hithink.connected, hithink.configured);
+    if (hithink.connected) assert.ok(hithink.tools.includes("dragon_tiger"));
+    else assert.deepEqual(hithink.tools, []);
     assert.equal(alipay?.connected, false);
     assert.equal(alipay?.configured, false);
     assert.deepEqual(alipay?.tools, []);

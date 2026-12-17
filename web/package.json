@@ -13,7 +13,7 @@
     "build": "vite build",
     "start": "node server/index.mjs",
     "mcp:eastmoney": "conda run --no-capture-output -n Python_310 python mcp/eastmoney_server.py",
-    "mcp:ifind": "conda run --no-capture-output -n Python_310 python mcp/ifind_server.py",
+    "mcp:hithink": "conda run --no-capture-output -n Python_310 python mcp/hithink_server.py",
     "mcp:alipay": "conda run --no-capture-output -n Python_310 python mcp/alipay_fund_server.py",
     "mcp:rag": "conda run --no-capture-output -n Python_310 python mcp/rag_server.py",
     "rag:build": "conda run --no-capture-output -n Python_310 python mcp/rag_admin.py build",

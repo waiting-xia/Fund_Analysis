@@ -12,8 +12,15 @@
 
 观澜面向基金研究与组合跟踪场景，强调 **真实来源、确定性计算、证据分层和人机协同**。系统可以查询单只基金，也可以维护 4 只持仓基金，对市场、净值、新闻、估值、风险及资金与持仓变化进行联合分析，并输出明确的 **买入 / 持有 / 减仓 / 卖出** 研究建议。系统不会自动执行交易，所有结论仅用于研究辅助。
 
-<img width="1906" height="823" alt="观澜基金研究台" src="https://github.com/user-attachments/assets/e098e8d3-0b12-4506-9761-2954549efde9" />
-<img width="1848" height="716" alt="观澜基金详情分析" src="https://github.com/user-attachments/assets/3d48aad9-2cac-4f24-adba-3223fd79638e" />
+## 界面预览
+
+**基金研究台** · 以沪深 300 ETF（510300）为例，对照基金与基准的收益和回撤，结合行业配置、重仓股新闻和量化指标查看决策依据。
+
+![基金研究台：业绩走势、动态回撤、持仓相关新闻与决策依据](docs/screenshots/fund-research.png)
+
+**市场监控与龙虎榜** · 按交易日查看机构席位与活跃游资的净买额，支持切换单日榜、三日榜和筛选本基金披露的重仓股。席位成交不代表基金经理的买卖。
+
+![市场监控与龙虎榜：A 股主要指数、机构席位与活跃游资](docs/screenshots/market-dragon-tiger.png)
 
 ## 核心能力
 
@@ -21,6 +28,7 @@
 | --- | --- |
 | 市场数据监控 | 根据交易时段自动切换 A 股或美股市场，展示指数涨跌、成交额、市场资金流、北向资金与板块资金流。 |
 | 基金净值追踪 | 支持基金代码或名称搜索、4 只持仓基金自定义、单位净值、区间收益、同类基准及公开持仓追踪。 |
+| 龙虎榜机构与游资观察 | 交易日回查，单日 / 三日榜切换，按净买额排序，与当前基金已披露重仓股匹配。 |
 | 资金与持仓变化 | 对比基金定期报告中的持仓权重变化，并展示重仓股票的最新行情；明确区分披露事实与模型推断。 |
 | 智能新闻采集 | 使用关键词和持仓实体进行预筛，结合模型分析近期公告与资讯，保留日期、来源和信息优先级。 |
 | 行业估值分析 | 基于基金公开持仓映射行业，分析 PE、PB、历史分位与行业估值状态，并标记披露滞后风险。 |
@@ -29,6 +37,15 @@
 | 智能分析与对话 | 结合最新基金数据、近期信息、公开持仓与金融 RAG 生成分析，支持围绕当前结论连续追问。 |
 | 投资偏好记忆 | 在浏览器保存风险偏好、投资周期、买卖方式和常查板块，用于调整建议的仓位、批次与观察周期。 |
 
+## 网页研究口径
+
+网页由 React 调用 Node API，Node 通过 Python MCP 获取行情与知识片段。下文的 LangGraph 工作流和五因子评分属于独立 Python 链路，网页不会把示例数据当成在线行情。
+
+- **时效**：前台交易时段约每 15 秒检查市场、每 20 秒检查有效估算与持仓股、每 60 秒检查净值历史。请求结束后再计时，隐藏标签页暂停。抓取时间不等于行情时间，接口可能延迟。盘中估算按北京时间和估算时间过滤，不参与历史业绩计算。
+- **量化解读**：最近 20/60 个净值更新日的日涨跌幅复合计算。缺失时使用相邻单位净值比并标注次数。60 日超额为基金收益减去同起止日参考指数收益，单位为百分点。回撤按复合收益曲线距区间前高计算，10% 为复核提示线，不是交易规则。货币基金单独展示万份收益与七日年化。
+- **评分与风险**：网页按 1/3/12 月收益、年化波动率、最大回撤等权评分，指标缺失或净值滞后超过 7 个自然日时暂停评分。风险采用最多 252 个日收益，样本标准差按 √252 年化，相关系数至少需要 20 个共同更新日。
+- **资讯与推理**：默认自动筛选近 30 天资讯，模型复核按需调用。智能分析和追问共用行情、估值覆盖率、持仓报告期、新闻与金融理论。生成结论时按证据、偏好、模型和端点合并请求，快照一致时最多复用 5 分钟，不自动重复调用模型。
+
 ## Agent 工作流
 
 ```mermaid
@@ -36,25 +53,29 @@ flowchart LR
     A[请求校验] --> B[数据采集]
     B --> C[数据质量检查]
     C --> D[金融理论 RAG 检索]
-    D --> E1[市场环境]
-    D --> E2[基金净值]
-    D --> E3[新闻事件]
-    D --> E4[行业估值]
-    D --> E5[组合风险]
-    D --> E6[资金与持仓]
-    E1 --> F[五因子评分]
-    E2 --> F
-    E3 --> F
-    E4 --> F
-    E5 --> F
-    E6 --> F
-    F --> G[LLM 深度推理]
+    D --> S[Fund Research Supervisor]
+    S -->|Send| E1[Market Agent]
+    S -->|Send| E2[Fund Agent]
+    S -->|Send| E3[News Agent]
+    S -->|Send| E4[Valuation Agent]
+    S -->|Send| E5[Risk Agent]
+    S -->|Send| E6[Flow & Holdings Agent]
+    E1 --> M[Supervisor Merge]
+    E2 --> M
+    E3 --> M
+    E4 --> M
+    E5 --> M
+    E6 --> M
+    M --> F[五因子评分]
+    F --> G[Supervisor 决策推理]
     G --> H[结构化研究结论]
 ```
 
 - 使用 **LangGraph StateGraph** 编排有状态工作流，以 `TypedDict` 管理共享 State。
 - 使用 **Conditional Edge** 在请求或数据采集失败时短路，避免无效节点继续执行。
-- 使用 **Fan-out / Fan-in** 并行完成六类分析，再汇聚到评分和推理节点。
+- Supervisor 生成 `AgentAssignment`，使用 LangGraph **Send** 动态并行派发六个专业 Agent。
+- 每个 Agent 拥有独立 **System Prompt、输入域和工具白名单**，输出统一 `AgentResult`。
+- `agent_results` 使用 Reducer 完成 **Fan-out / Fan-in** 汇聚，Supervisor 校验完整性后再进入评分和决策。
 - 默认使用 `InMemorySaver` 保存执行状态，生产环境可替换为 SQLite 或 PostgreSQL Checkpointer。
 - 关键数值由确定性代码计算，LLM 只负责证据组织、逻辑解释和操作建议生成。
 
@@ -78,12 +99,25 @@ Node.js 服务通过官方 **MCP SDK** 的 `StdioClientTransport` 管理 Python 
 
 | MCP 服务 | 用途 | 是否需要密钥 |
 | --- | --- | --- |
+| 同花顺 Financial API MCP | 优先用于基金搜索、净值、资料、持仓、行业配置、资讯、A 股与指数快照、场内基金报价、个股估值、龙虎榜 | 是 |
 | 东方财富 MCP | 基金搜索、净值、持仓、股票与指数行情、资金流、北向资金、行业估值 | 否 |
-| 同花顺 iFinD MCP | 授权用户的实时行情与高频数据 | 是 |
+| 公开网页 MCP | 天天基金净值与公告、证券之星持仓与资产配置、搜狐证券 A 股历史收盘 | 否 |
 | 支付宝基金适配器 | 对接蚂蚁财富或合作机构提供的已授权基金接口 | 是 |
 | 金融 RAG MCP | 金融理论检索、索引重建、知识库状态查询 | 否 |
 
+在根目录 `.env` 配置 `HITHINK_FINANCE_API_KEY` 后重启。服务端使用 Python MCP 请求 [Financial API](https://github.com/Hithink-Tech-Org/Financial-API)，不会将密钥发往浏览器。净值和持仓优先使用较新的有效记录，同日优先同花顺；货币基金继续采用万份收益和七日年化。场内成交价与单位净值分别展示。
+
+市场监控下方可查看[龙虎榜](https://github.com/Hithink-Tech-Org/Financial-API/blob/main/docs/api/a-share/special-data-dragon-tiger-list.md)。接口 `GET /api/market/dragon-tiger` 默认查询最近披露，支持 `?date=YYYY-MM-DD`，指定日期不回退。榜单净额单位为元，游资为来源标签，不等同于真实个人身份。未配置密钥时该模块提示不可用；其他模块仍可使用公开数据。
+
 东方财富数据来自公开接口，基金持仓以最近一次定期报告为准，不代表基金经理盘中实时交易。支付宝 App 私有数据不会被抓取，只有获得正式接口授权后才会启用对应适配器。
+
+### 公开网页采集
+
+在根目录 `.env` 设置 `FUND_PAGE_CRAWLER=0` 并重启后端，可关闭新增的网页补充链路。默认开启，按请求读取固定站点，不需要登录或密钥。遵守 robots.txt，按域名限速，页面结果缓存 5 分钟，持仓汇总缓存 30 分钟。
+
+- `get_public_fund_page`：主净值缺失或超过 7 天未更新时，按基金代码、收益类型和日期选择完整的单一来源，不拼接净值曲线。短样本不计算长期收益与评分。公告摘要缺失时仅展示可核实的标题节选及原文链接。
+- 持仓对比采用较新的披露期，同期优先保留有增减信息的接口记录。股票、债券、现金和净资产按最近两份可用报告比较。网页缺少成交时间的股票涨跌幅只标为“参考”，不参与加权影响。
+- `get_index_closes`：A 股指数报价整体缺失时，仅展示同一交易日、标有日期的历史收盘；不会把收盘值当作实时行情。若页面结构变化或站点拒绝访问，则跳过该来源。
 
 ## 金融 RAG
 
@@ -120,9 +154,9 @@ npm.cmd run rag:status
 
 | 层级 | 技术 |
 | --- | --- |
-| Agent 编排 | Python 3.10、LangGraph StateGraph、TypedDict、Checkpointer |
+| Agent 编排 | Python 3.10、LangGraph StateGraph、Supervisor、Send、Reducer、TypedDict、Checkpointer |
 | 工具协议 | Python FastMCP、MCP Stdio、官方 Node.js MCP SDK |
-| 数据与计算 | 东方财富公开数据、可选 iFinD / 支付宝授权接口、确定性量化指标 |
+| 数据与计算 | 同花顺 Financial API、东方财富公开数据、可选支付宝授权接口、确定性量化指标 |
 | 模型服务 | OpenAI Chat Completions 兼容协议、第三方中转站支持 |
 | RAG | SQLite WAL、哈希向量、关键词与向量混合召回 |
 | 服务端 | Node.js HTTP Server、连接复用、超时控制、TTL 缓存、限流 |
@@ -132,13 +166,16 @@ npm.cmd run rag:status
 
 ```text
 funding/
-├─ src/fund_agent/          # LangGraph 状态、节点、数据提供器与量化计算
+├─ src/fund_agent/          # LangGraph 多智能体、状态、数据提供器与量化计算
+│  ├─ agents.py             # Supervisor、6 个专业 Agent、工具白名单与消息契约
+│  ├─ graph.py              # Send 并行调度、Fan-in 与条件路由
+│  └─ state.py              # AgentAssignment / AgentResult / 共享 State
 ├─ knowledge/finance-theory # 金融理论 Markdown 语料
 ├─ data/rag/                # 自动生成的 SQLite RAG 索引
 ├─ web/
 │  ├─ src/                  # React 前端
 │  ├─ server/               # Node.js API、模型协议与 MCP 客户端
-│  ├─ mcp/                  # 东方财富、iFinD、支付宝与 RAG MCP 服务
+│  ├─ mcp/                  # 同花顺 Financial API、东方财富、支付宝与 RAG MCP 服务
 │  └─ tests/                # Web、MCP、模型协议测试
 ├─ tests/                   # LangGraph、RAG 与量化计算测试
 ├─ .env.example             # 全部环境变量模板
@@ -146,6 +183,8 @@ funding/
 ```
 
 ## 快速启动
+
+以下命令从仓库根目录执行。Windows 用户准备好下方环境后，可以双击 [start_project.cmd](start_project.cmd) 启动网页，或按步骤手动安装。更多细节见 [项目架构与启动说明](PROJECT_ARCHITECTURE.md)。
 
 ### 1. 环境要求
 
@@ -156,13 +195,13 @@ funding/
 ### 2. 安装依赖
 
 ```powershell
-cd E:\PythonLearn\Agent\funding
+git clone https://github.com/waiting-xia/Fund_Analysis.git
+cd Fund_Analysis
 conda activate Python_310
 python -m pip install -e .
 python -m pip install -r web\requirements-mcp.txt
 
-cd web
-npm.cmd install
+npm.cmd --prefix web ci
 ```
 
 ### 3. 配置环境变量
@@ -170,13 +209,13 @@ npm.cmd install
 所有环境变量统一放在项目根目录 `.env`：
 
 ```powershell
-cd E:\PythonLearn\Agent\funding
 if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-启用智能分析至少需要填写：
+启用龙虎榜需填写 `HITHINK_FINANCE_API_KEY`。智能分析另需配置模型密钥和服务地址。示例：
 
 ```env
+HITHINK_FINANCE_API_KEY=你的同花顺FinancialAPI密钥
 OPENAI_API_KEY=你的服务端密钥
 OPENAI_BASE_URL=https://api.openai.com/v1
 OPENAI_MODEL=gpt-5.4-mini
@@ -188,8 +227,7 @@ MCP_PYTHON_EXECUTABLE=你的Python_310环境python.exe绝对路径
 ### 4. 开发模式
 
 ```powershell
-cd E:\PythonLearn\Agent\funding\web
-npm.cmd run dev
+npm.cmd --prefix web run dev
 ```
 
 - 前端默认地址：`http://localhost:5173`
@@ -199,9 +237,8 @@ npm.cmd run dev
 ### 5. 生产模式
 
 ```powershell
-cd E:\PythonLearn\Agent\funding\web
-npm.cmd run build
-npm.cmd run start
+npm.cmd --prefix web run build
+npm.cmd --prefix web run start
 ```
 
 生产服务监听 `0.0.0.0:8787`，可通过服务器防火墙、反向代理和域名对外发布。跨域部署时，在根目录 `.env` 的 `WEB_TRUSTED_ORIGINS` 中填写允许访问的前端域名。
@@ -209,7 +246,6 @@ npm.cmd run start
 ### 6. 单独运行 LangGraph Agent
 
 ```powershell
-cd E:\PythonLearn\Agent\funding
 conda activate Python_310
 $env:PYTHONPATH="$PWD\src"
 python -m fund_agent.cli 510300 --report-type on_demand
@@ -219,13 +255,13 @@ python -m fund_agent.cli 510300 --report-type on_demand
 
 ```powershell
 # Python Agent、RAG 与量化计算
-cd E:\PythonLearn\Agent\funding
 conda activate Python_310
 $env:PYTHONPATH="$PWD\src"
 python -m unittest discover -s tests -v
 
 # React、Node API、MCP 与 OpenAI 兼容协议
 cd web
+python -m unittest discover -s tests -v
 npm.cmd run typecheck
 npm.cmd run lint
 npm.cmd test

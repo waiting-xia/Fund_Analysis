@@ -1,21 +1,23 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { fetchAlipayFund, fetchFund, fetchFundNews, fetchFundPortfolio, fetchRiskWorkspace, fetchValuation, fetchWatchlist } from "./api";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { fetchAlipayFund, fetchFund, fetchFundNews, fetchFundRealtime, fetchFundPortfolio, fetchRiskWorkspace, fetchValuation, fetchWatchlist, fetchSecurityQuotes } from "./api";
+import { DragonTiger } from "./components/DragonTiger";
 import { AIAnalysis } from "./components/AIAnalysis";
 import { FundRealtime } from "./components/FundRealtime";
-import { HoldingChanges } from "./components/HoldingChanges";
+import { AllocationComparison, HoldingChanges } from "./components/HoldingChanges";
 import { Icon } from "./components/Icon";
 import { NavChart } from "./components/NavChart";
 import { NewsRadar } from "./components/NewsRadar";
 import { PortfolioMonitor } from "./components/PortfolioMonitor";
 import { RealtimeMarket } from "./components/RealtimeMarket";
 import { RiskCenter } from "./components/RiskCenter";
-import { SearchBar } from "./components/SearchBar";
-import { SignalEngine } from "./components/SignalEngine";
+import { ResearchFeed } from "./components/ResearchFeed";
+import { ResearchHeader, exportNav } from "./components/ResearchHeader";
 import { ValuationPanel } from "./components/ValuationPanel";
-import type { FundData, FundPortfolioResponse, NewsWorkspaceResponse, RiskWorkspaceResponse, ValuationResponse, WatchlistResponse } from "./types";
+import type { FundData } from "./types";
+import { usePolling } from "./usePolling";
 
 const DEFAULT_WATCHLIST = ["510300", "161725", "005827", "110011"];
-const FUND_CACHE_KEY = "guanlan:fundCache:v2";
+const FUND_CACHE_KEY = "guanlan:fundCache:v4";
 const WATCHLIST_KEY = "guanlan:watchlist";
 const FUND_CACHE_TTL = 15 * 60 * 1000;
 
@@ -45,12 +47,11 @@ function saveCachedFund(fund: FundData) {
   } catch { /* storage can be unavailable */ }
 }
 
-function percent(value: number | null) {
-  return value == null || !Number.isFinite(value) ? "暂无" : `${value > 0 ? "+" : ""}${value.toFixed(2)}%`;
-}
-
-function tone(value: number | null) {
-  return value == null || value === 0 ? "" : value > 0 ? "up" : "down";
+function recentFunds() {
+  try {
+    const records = JSON.parse(localStorage.getItem(FUND_CACHE_KEY) || "{}") as Record<string, { cachedAt: number; fund: FundData }>;
+    return Object.values(records).sort((a, b) => b.cachedAt - a.cachedAt).map(record => record.fund);
+  } catch { return []; }
 }
 
 function shortTime(value?: string) {
@@ -62,79 +63,53 @@ export default function App() {
   const initialWatchlist = useMemo(() => readWatchlist(), []);
   const queryCode = new URLSearchParams(location.search).get("code") || "";
   const initialCode = /^\d{6}$/.test(queryCode) ? queryCode : initialWatchlist[0];
-  const initialFund = readCachedFund(initialCode);
   const [watchlistCodes, setWatchlistCodes] = useState(initialWatchlist);
-  const [watchlist, setWatchlist] = useState<WatchlistResponse | null>(null);
-  const [watchlistLoading, setWatchlistLoading] = useState(true);
   const [code, setCode] = useState(initialCode);
-  const [fund, setFund] = useState<FundData | null>(initialFund);
-  const [portfolio, setPortfolio] = useState<FundPortfolioResponse | null>(null);
-  const [portfolioLoading, setPortfolioLoading] = useState(true);
-  const [fundStatus, setFundStatus] = useState<"loading" | "done" | "error">(initialFund ? "done" : "loading");
-  const [fundError, setFundError] = useState("");
-  const [risk, setRisk] = useState<RiskWorkspaceResponse | null>(null);
-  const [riskLoading, setRiskLoading] = useState(true);
-  const [news, setNews] = useState<NewsWorkspaceResponse | null>(null);
-  const [newsLoading, setNewsLoading] = useState(true);
-  const [valuation, setValuation] = useState<ValuationResponse | null>(null);
-  const [valuationLoading, setValuationLoading] = useState(true);
-  const [requestKey, setRequestKey] = useState(0);
+  const [revision, setRevision] = useState(0);
   const [watchlistMessage, setWatchlistMessage] = useState("");
   const [watchlistPickerOpen, setWatchlistPickerOpen] = useState(false);
-
+  const [portfolioNews, setPortfolioNews] = useState(false);
+  const [reviewNews, setReviewNews] = useState(false);
+  const cached = useMemo(() => readCachedFund(code), [code]);
+  const detail = usePolling(code, signal => fetchFund(code, signal), 60_000, revision);
+  const fund = detail.data ?? cached;
+  const live = usePolling(fund?.valueKind === "money" ? "" : code, signal => fetchFundRealtime(code, signal),
+    value => value.isIntradayEstimate ? 20_000 : 60_000, revision);
+  const positions = usePolling(code, signal => fetchFundPortfolio(code, signal), 1800_000, revision);
+  const portfolio = positions.data;
+  const quoteKey = portfolio?.holdingChanges.filter(h => !h.thscode || /\.(SH|SZ|BJ)$/.test(h.thscode))
+    .map(item => item.code).filter(symbol => /^(?:[03468]\d{5}|92\d{4})$/.test(symbol)).slice(0, 20).join(",") ?? "";
+  const quotes = usePolling(quoteKey && `${code}:${quoteKey}`,
+    signal => fetchSecurityQuotes(quoteKey.split(","), signal, code), 20_000, revision);
+  const assistant = useRef<HTMLDialogElement>(null);
+  const openAssistant = () => assistant.current?.showModal();
+  const alipay = usePolling(code, signal => fetchAlipayFund(code, signal), 900_000, revision);
+  const base = usePolling(code, signal => fetchValuation(code, signal), 900_000, revision);
+  const full = usePolling(base.data ? code : "", signal => fetchValuation(code, signal, true), 900_000, revision);
+  const list = usePolling(watchlistCodes.join(), signal => fetchWatchlist(watchlistCodes, signal), 65_000, revision);
+  const watchlist = list.data;
+  const risk = usePolling(watchlistCodes.join(), signal => fetchRiskWorkspace(watchlistCodes, signal), 120_000, revision);
+  const reviewFund = !portfolioNews && reviewNews;
+  const currentNews = usePolling(code + (reviewFund ? ":ai" : ""), signal => fetchFundNews([code], signal, reviewFund),
+    reviewFund ? 0 : 125_000, reviewFund ? 0 : revision);
+  const allNews = usePolling(portfolioNews ? watchlistCodes.join() + (reviewNews ? ":ai" : "") : "",
+    signal => fetchFundNews(watchlistCodes, signal, reviewNews), reviewNews ? 0 : 125_000, reviewNews ? 0 : revision);
+  const news = portfolioNews ? allNews : currentNews;
   const selectFund = useCallback((nextCode: string) => {
-    if (!/^\d{6}$/.test(nextCode)) { setFundError("请输入六位数字基金代码"); setFundStatus("error"); return; }
-    const cached = readCachedFund(nextCode);
+    if (!/^\d{6}$/.test(nextCode)) return;
     setCode(nextCode);
-    setFund(cached);
-    setFundStatus(cached ? "done" : "loading");
-    setFundError("");
-    setPortfolio(null);
-    setPortfolioLoading(true);
-    setValuation(null);
-    setValuationLoading(true);
+    setReviewNews(false);
+    setPortfolioNews(false);
     setWatchlistPickerOpen(false);
-    setRequestKey((key) => key + 1);
+    if (nextCode === code) setRevision(key => key + 1);
+    history.replaceState(null, "", `?code=${nextCode}`);
     document.querySelector("#fund-detail")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, []);
-
+  }, [code]);
   useEffect(() => {
-    const controller = new AbortController();
-    fetchWatchlist(watchlistCodes, controller.signal).then((result) => setWatchlist(result)).catch(() => setWatchlist(null)).finally(() => setWatchlistLoading(false));
-    localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlistCodes));
-    return () => controller.abort();
-  }, [watchlistCodes]);
-
+    if (detail.data) saveCachedFund(detail.data);
+  }, [detail.data]);
   useEffect(() => {
-    const controller = new AbortController();
-    const cached = readCachedFund(code);
-    fetchFund(code, controller.signal).then((result) => {
-      setFund(result); setFundStatus("done"); saveCachedFund(result); history.replaceState(null, "", `?code=${code}`);
-    }).catch((reason: unknown) => {
-      if (reason instanceof DOMException && reason.name === "AbortError") return;
-      if (cached) { setFund(cached); setFundStatus("done"); return; }
-      setFundError(reason instanceof Error ? reason.message : "基金数据暂时不可用"); setFundStatus("error");
-    });
-    fetchFundPortfolio(code, controller.signal).then((result) => setPortfolio(result)).catch(() => setPortfolio(null)).finally(() => setPortfolioLoading(false));
-    fetchAlipayFund(code, controller.signal).then((channel) => setFund((current) => current?.code === code ? { ...current, alipay: channel } : current)).catch(() => {});
-    const valuationTimer = window.setTimeout(() => {
-      fetchValuation(code, controller.signal).then((result) => setValuation(result)).catch(() => setValuation(null)).finally(() => setValuationLoading(false));
-    }, 160);
-    const industryTimer = window.setTimeout(() => {
-      fetchValuation(code, controller.signal, true).then((result) => setValuation(result)).catch(() => {});
-    }, 1_500);
-    return () => { window.clearTimeout(valuationTimer); window.clearTimeout(industryTimer); controller.abort(); };
-  }, [code, requestKey]);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    const riskTimer = window.setTimeout(() => {
-      fetchRiskWorkspace(watchlistCodes, controller.signal).then((result) => setRisk(result)).catch(() => setRisk(null)).finally(() => setRiskLoading(false));
-    }, 320);
-    const newsTimer = window.setTimeout(() => {
-      fetchFundNews(watchlistCodes, controller.signal).then((result) => setNews(result)).catch(() => setNews(null)).finally(() => setNewsLoading(false));
-    }, 700);
-    return () => { window.clearTimeout(riskTimer); window.clearTimeout(newsTimer); controller.abort(); };
+    try { localStorage.setItem(WATCHLIST_KEY, JSON.stringify(watchlistCodes)); } catch { /* storage unavailable */ }
   }, [watchlistCodes]);
 
   const openWatchlistPicker = () => {
@@ -146,9 +121,7 @@ export default function App() {
   const replaceWatchFund = (index: number) => {
     if (watchlistCodes.includes(code) || index < 0 || index > 3) return;
     const replaced = watchlist?.funds[index];
-    setWatchlistLoading(true);
-    setRiskLoading(true);
-    setNewsLoading(true);
+    setReviewNews(false);
     setWatchlistCodes((current) => current.map((currentCode, currentIndex) => currentIndex === index ? code : currentCode));
     setWatchlistPickerOpen(false);
     setWatchlistMessage(`已用当前基金替换位置 ${index + 1}${replaced ? `（原 ${replaced.name}）` : ""}`);
@@ -156,75 +129,102 @@ export default function App() {
   };
 
   const saveWatchlistCodes = (nextCodes: string[]) => {
-    setWatchlistLoading(true);
-    setRiskLoading(true);
-    setNewsLoading(true);
+    setReviewNews(false);
     setWatchlistPickerOpen(false);
     setWatchlistCodes(nextCodes);
     setWatchlistMessage("四个持仓监控位已更新，正在重新加载相关分析");
     window.setTimeout(() => setWatchlistMessage(""), 3200);
   };
 
-  const metrics = fund?.metrics;
   const selectedInWatchlist = watchlistCodes.includes(code);
+  const [compare, setCompare] = useState<string[]>([]);
+  const [comparing, setComparing] = useState(false);
+  const openCompare = () => {
+    if (!compare.length) setCompare([code]);
+    setComparing(true);
+  };
+  const officialDate = fund && fund.valueKind !== "money" && live.data && live.data.officialNavDate > fund.latest.date
+    ? live.data.officialNavDate : fund?.latest.date;
+  const inCompare = compare.includes(code);
+  const outdated = Boolean(detail.error || !detail.data || fund?.latest.date !== officialDate);
 
-  return <main className="appShell">
-    <aside className="sidebar">
-      <a className="brand" href="#top"><span className="brandMark"><Icon name="activity"/></span><span><b>观澜</b><small>Fund Intelligence</small></span></a>
-      <nav aria-label="主导航">
-        <span>研究工作台</span>
-        <a href="#market"><Icon name="pulse"/>市场监控</a>
-        <a href="#portfolio"><Icon name="wallet"/>持仓基金</a>
-        <a href="#valuation"><Icon name="gauge"/>估值分析</a>
-        <a href="#risk"><Icon name="shield"/>风险管理</a>
-        <a href="#signals"><Icon name="target"/>信号引擎</a>
-        <a href="#news"><Icon name="newspaper"/>智能资讯</a>
-        <a href="#ai-panel"><Icon name="sparkles"/>智能分析</a>
-      </nav>
-      <p className="sidebarDisclaimer">公开数据用于研究辅助<br/>不构成投资建议</p>
-    </aside>
+  return <main id="top" className="workspace">
+    <ResearchHeader code={code} loading={!fund && detail.loading} refreshing={detail.refreshing}
+      onSearch={selectFund} recent={recentFunds} refresh={() => setRevision(n => n + 1)}
+      watchlist={watchlist?.funds || []} compare={compare} setCompare={setCompare}
+      comparing={comparing} openCompare={openCompare} closeCompare={() => setComparing(false)}/>
+    <div className="dashboardContent">
+      <section className="study" id="fund-detail">
+        {detail.loading && !fund && <div className="fundLoading sheet"><span className="spinner"/><b>正在读取基金详情</b></div>}
+        {detail.error && !fund && <div className="fundError sheet"><Icon name="alert"/><div><b>暂时无法获取该基金</b><p>{detail.error}</p></div><button type="button" onClick={() => selectFund(code)}>重试</button></div>}
+        {fund && <>
+          <article className="sheet fundSummary">
+            <header>
+              <div className="fundIdentity">
+                <h1>{fund.name} <code>{fund.code}</code>
+                  <button className="positionStar" aria-label={selectedInWatchlist ? "管理持仓" : "添加到持仓"}
+                    title={selectedInWatchlist ? "已在持仓，点击管理" : "添加到持仓"} aria-pressed={selectedInWatchlist}
+                    onClick={selectedInWatchlist ? () => document.getElementById("portfolio")?.scrollIntoView() : openWatchlistPicker}>
+                    <Icon name="star"/>
+                  </button>
+                </h1>
+                <div className="identityMeta">
+                  {[fund.type, fund.manager, fund.company, alipay.data?.available && alipay.data.saleStatus].filter(Boolean).map((part, i) => <span key={i}>{part}</span>)}
+                  <time title={"抓取时间 " + shortTime(fund.retrievedAt)}>{fund.valueKind === "money" ? "收益日" : "净值日"} {officialDate}</time>
+                </div>
+              </div>
+              <div className="summaryButtons">
+                <button className="paperButton" onClick={() => {
+                  if (!inCompare && compare.length < 4) setCompare([...compare, code]);
+                  setComparing(true);
+                }}><Icon name={inCompare ? "check" : "plus"}/>{inCompare ? "已加入对比" : compare.length === 4 ? "管理对比" : "加入对比"}</button>
+                <button className="paperButton" title="导出历史净值 CSV" onClick={() => exportNav(fund)}><Icon name="download"/>导出</button>
+                <button className="paperButton" onClick={openAssistant}><Icon name="chat"/>研究助手</button>
+              </div>
+            </header>
+            <FundRealtime fund={fund} live={live.data} error={live.error}/>
+            {(!detail.data || detail.error) && <p role="status" className="dataWarning">{detail.error ? "更新失败，显示上次成功的净值与指标" : "正在校验本地缓存…"}</p>}
+            {fund.stale && <p className="dataWarning">历史数据已超过 7 天未更新，先核对最新披露和公告。</p>}
+            {fund.fromPage && <p className="dataWarning" role="status">
+              历史接口暂缺或滞后，使用 <a href={fund.sources.history} target="_blank" rel="noreferrer">{fund.historySource}公开网页</a> 的 {fund.history.length} 条记录。未覆盖的区间不计算收益或评分。
+            </p>}
+          </article>
+          <div className="researchGrid">
+            <NavChart key={code} fund={fund} portfolio={portfolio} loading={positions.loading}/>
+            <ResearchFeed key={"feed" + code} portfolio={portfolio} quotes={quotes.error ? null : quotes.data}
+              items={currentNews.data?.items ?? []} loading={currentNews.loading || positions.loading}
+              error={Boolean(currentNews.error || positions.error)} showNews={() => { if (portfolioNews) { setPortfolioNews(false); setReviewNews(false); } }}/>
+            <AIAnalysis key={code + selectedInWatchlist} fund={fund} dialog={assistant} outdated={outdated}
+              estimateTime={live.data?.isIntradayEstimate && !live.error ? live.data.estimateTime : undefined}
+              isHeld={selectedInWatchlist} sectors={(portfolio?.industries || []).map(item => item.name)}/>
+          </div>
+          <div className="studyNote">公开持仓按报告期披露，情景测算与研究判断不构成投资建议。</div>
+        </>}
+      </section>
 
-    <section className="workspace" id="top">
-      <header className="topbar">
-        <div className="pageIdentity"><span>基金投研工作台</span><b>全景监控与决策辅助</b></div>
-        <SearchBar key={code} value={code} loading={fundStatus === "loading"} onSearch={selectFund}/>
-        <div className="topbarMeta"><span className="connectionBadge"><i/>实时数据</span></div>
-      </header>
-
-      <div className="dashboardContent">
-        <section className="introBand"><div><span className="eyebrow">FUND RESEARCH COMMAND CENTER</span><h1>把行情、风险和信息放在同一张桌面上</h1><p>真实公开数据分层加载，重点结论保留来源、日期与计算口径。</p></div><div className="introStats"><span><b>4</b><small>持仓监控</small></span><span><b>5</b><small>量化因子</small></span><span><b>30s</b><small>行情刷新</small></span></div></section>
-
-        <RealtimeMarket/>
-        <PortfolioMonitor funds={watchlist?.funds || []} codes={watchlistCodes} selectedCode={code} loading={watchlistLoading} pendingFund={watchlistPickerOpen && fund?.code === code ? { code: fund.code, name: fund.name } : null} onSelect={selectFund} onReplace={replaceWatchFund} onCancelReplace={() => setWatchlistPickerOpen(false)} onSaveCodes={saveWatchlistCodes}/>
+      <div className="otherModules">
+        <RealtimeMarket revision={revision}/>
+        <DragonTiger portfolio={portfolio} revision={revision} code={code} loading={positions.loading}/>
+        {list.error && <p className="dataWarning">持仓净值更新失败，已有数据可能滞后。</p>}
+        <PortfolioMonitor funds={watchlist?.funds || []} codes={watchlistCodes} selectedCode={code} loading={list.loading} pendingFund={watchlistPickerOpen && fund?.code === code ? { code: fund.code, name: fund.name } : null} onSelect={selectFund} onReplace={replaceWatchFund} onCancelReplace={() => setWatchlistPickerOpen(false)} onSaveCodes={saveWatchlistCodes}/>
         {watchlistMessage && <div className="toastMessage"><Icon name="check"/>{watchlistMessage}</div>}
 
-        <section className="fundDetail" id="fund-detail">
-          {fundStatus === "loading" && !fund && <div className="fundLoading"><span className="spinner"/><div><b>正在读取基金详情</b><p>首屏行情与持仓卡片可继续使用，详细分析在后台加载。</p></div></div>}
-          {fundStatus === "error" && !fund && <div className="fundError"><Icon name="alert"/><div><b>暂时无法获取该基金</b><p>{fundError}</p></div><button type="button" onClick={() => selectFund(code)}>重试</button></div>}
-          {fund && metrics && <>
-            <header className="fundProfile"><div className="fundProfileMain"><span className="fundMonogram">{fund.name.slice(0, 1)}</span><div><span className="eyebrow">SELECTED FUND · {fund.code}</span><h2>{fund.name}</h2><p>{fund.type || "基金"} · {fund.manager || "经理暂无"} · {fund.company || "管理人暂无"}</p></div></div><div className="fundProfileActions"><span><Icon name="clock"/>净值 {fund.latest.date}</span><span>更新 {shortTime(fund.retrievedAt)}</span><button className={selectedInWatchlist ? "monitored" : ""} type="button" disabled={selectedInWatchlist} onClick={openWatchlistPicker}><Icon name={selectedInWatchlist ? "check" : "swap"}/>{selectedInWatchlist ? "持仓监控中" : "选择监控位"}</button></div></header>
-            <div className="fundSnapshot"><article className="navMetric"><span>最新单位净值</span><strong>{fund.latest.nav.toFixed(4)}</strong><b className={tone(fund.latest.dayGrowth)}>{percent(fund.latest.dayGrowth)}</b></article>{[
-              ["近 1 月", metrics.return1m], ["近 3 月", metrics.return3m], ["近 1 年", metrics.return1y], ["最大回撤", metrics.maxDrawdown],
-            ].map(([label, value]) => <article key={String(label)}><span>{label}</span><strong className={tone(value as number | null)}>{percent(value as number | null)}</strong><small>正式净值计算</small></article>)}</div>
-            <FundRealtime key={fund.code} code={fund.code} initial={fund.realtime} valueKind={fund.valueKind}/>
-            <div className="analysisGrid"><NavChart history={fund.history} comparisons={fund.comparisons} industries={portfolio?.industries || []} industryPeriod={portfolio?.industryPeriod || null} contextStatus={portfolioLoading ? "loading" : portfolio ? "done" : "error"} valueKind={fund.valueKind}/><SignalEngine score={fund.score}/></div>
-            <div className="insightGrid"><ValuationPanel data={valuation} loading={valuationLoading}/><HoldingChanges items={portfolio?.holdingChanges || []} period={portfolio?.holdingPeriod || null} loading={portfolioLoading}/></div>
-          </>}
-        </section>
-
-        <RiskCenter data={risk} loading={riskLoading}/>
-        <NewsRadar data={news} loading={newsLoading}/>
-
-        <section className="aiSection">
-          <header className="aiSectionHead">
-            <div className="sectionTitle"><span className="sectionIcon"><Icon name="sparkles"/></span><div><span className="eyebrow">RESEARCH SYNTHESIS</span><h2>AI 研究综合判断</h2><p>将公开数据、风险指标与金融理论组织为可核验的研究结论。</p></div></div>
-            <div className="aiSectionRule"><Icon name="shield"/><span><b>证据约束输出</b><small>事实 / 理论 / 推断分层</small></span></div>
-          </header>
-          {fund ? <AIAnalysis key={fund.code} code={fund.code} isHeld={selectedInWatchlist} sectors={(portfolio?.industries || []).map((item) => item.name)}/> : <div className="wideLoading"><i/>等待基金数据…</div>}
-        </section>
-
+        {fund && <>
+          {(positions.error || base.error || full.error) && <p className="dataWarning">{positions.error && "持仓更新失败。"}{(base.error || full.error) && "估值更新失败。"}已有数据可能滞后。</p>}
+          <div className="insightGrid">
+            <HoldingChanges key={code} portfolio={portfolio} loading={positions.loading} quotes={quotes.data} error={quotes.error}/>
+            <div className="valuationStack">
+              <ValuationPanel data={full.data ?? base.data} loading={base.loading}/>
+              {portfolio?.sources.allocations && <AllocationComparison rows={portfolio.allocations} source={portfolio.sources.allocations}/>}
+            </div>
+          </div>
+        </>}
+        {risk.error && <p className="dataWarning">组合风险更新失败，已有数据可能滞后。</p>}
+        <RiskCenter data={risk.data} loading={risk.loading}/>
+        <NewsRadar data={news.data} loading={news.loading} portfolio={portfolioNews} review={reviewNews}
+          error={news.error} onScope={value => { setPortfolioNews(value); setReviewNews(false); }} onReview={() => setReviewNews(!reviewNews)}/>
         <section className="sourceFooter"><div><Icon name="database"/><span><b>数据与模型边界</b><small>公开基金与市场数据 · 兼容模型服务</small></span></div><p>净值以基金公司正式披露为准；估算净值、量化信号与模型分析均不构成买卖建议。</p><a href={fund?.sources.profile} target="_blank" rel="noreferrer">查看原始基金档案<Icon name="arrowUpRight"/></a></section>
       </div>
-    </section>
+    </div>
   </main>;
 }

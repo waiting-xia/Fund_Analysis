@@ -32,6 +32,7 @@ export function SearchBar({ value, loading, onSearch }: SearchBarProps) {
       setOpen(true);
       try {
         const result = await searchFunds(query, controller.signal);
+        if (controller.signal.aborted) return;
         setSuggestions(result.funds);
         setSuggestionState("ready");
         setActiveIndex(result.funds.length ? 0 : -1);
@@ -52,6 +53,17 @@ export function SearchBar({ value, loading, onSearch }: SearchBarProps) {
 
   useEffect(() => () => {
     if (blurTimer.current) clearTimeout(blurTimer.current);
+  }, []);
+
+  useEffect(() => {
+    const focusSearch = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k" && !document.querySelector("dialog[open]")) {
+        event.preventDefault();
+        document.getElementById("fund-code")?.focus();
+      }
+    };
+    window.addEventListener("keydown", focusSearch);
+    return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
   function chooseFund(item: FundSearchItem) {
@@ -111,6 +123,9 @@ export function SearchBar({ value, loading, onSearch }: SearchBarProps) {
         onChange={(event) => {
           const nextValue = event.target.value.slice(0, 40);
           setDraft(nextValue);
+          setSuggestions([]);
+          setActiveIndex(-1);
+          setSuggestionState("idle");
           setTouched(true);
           setFeedback("");
           if (nextValue.trim().length < 1) {
@@ -120,7 +135,8 @@ export function SearchBar({ value, loading, onSearch }: SearchBarProps) {
             setOpen(false);
           }
         }}
-        onFocus={() => {
+        onFocus={(event) => {
+          event.target.select();
           if (suggestions.length || suggestionState !== "idle") setOpen(true);
         }}
         onBlur={() => {
@@ -132,10 +148,10 @@ export function SearchBar({ value, loading, onSearch }: SearchBarProps) {
         aria-expanded={showPanel}
         aria-controls={listId}
         aria-activedescendant={activeIndex >= 0 ? `${listId}-${activeIndex}` : undefined}
-        placeholder="输入基金名称或代码，例如 沪深300 / 510300"
+        placeholder="基金名称 / 代码"
         autoComplete="off"
       />
-      <button type="submit" disabled={loading}>{loading ? "查询中" : "查询"}</button>
+      <button type="submit" disabled={loading} aria-label="查询基金">{loading ? "查询中" : draft ? "查询" : <kbd>{/Mac/.test(navigator.platform) ? "⌘ K" : "Ctrl K"}</kbd>}</button>
 
       {showPanel && (
         <div className="searchSuggestions" id={listId} role="listbox" aria-label="基金搜索结果">
@@ -159,7 +175,7 @@ export function SearchBar({ value, loading, onSearch }: SearchBarProps) {
               <code>{item.code}</code>
             </button>
           ))}
-          <footer>全量基金目录 · 最多展示 20 条</footer>
+          <footer>基金搜索 · 最多展示 20 条</footer>
         </div>
       )}
     </form>

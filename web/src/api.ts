@@ -1,4 +1,4 @@
-import type { AIAnalysisResponse, AIChatMessage, AIChatResponse, AlipayFundChannel, FundData, FundPortfolioResponse, FundRealtime, FundSearchResponse, InvestorMemory, McpStatusResponse, NewsWorkspaceResponse, RealtimeMarketResponse, ReportsResponse, RiskWorkspaceResponse, SecurityQuotesResponse, ValuationResponse, WatchlistResponse } from "./types";
+import type { DragonBoard, AIAnalysisResponse, AIChatMessage, AIChatResponse, AlipayFundChannel, FundData, FundPortfolioResponse, FundRealtime, FundSearchResponse, InvestorMemory, McpStatusResponse, NewsWorkspaceResponse, RealtimeMarketResponse, ReportsResponse, RiskWorkspaceResponse, SecurityQuotesResponse, ValuationResponse, WatchlistResponse } from "./types";
 
 async function readJson<T>(response: Response): Promise<T> {
   const payload = await response.json() as T & { error?: string };
@@ -7,7 +7,7 @@ async function readJson<T>(response: Response): Promise<T> {
 }
 
 export async function fetchFund(code: string, signal?: AbortSignal): Promise<FundData> {
-  const response = await fetch(`/api/fund?code=${encodeURIComponent(code)}`, { signal });
+  const response = await fetch(`/api/fund?code=${encodeURIComponent(code)}`, { signal, cache: "no-store" });
   return readJson<FundData>(response);
 }
 
@@ -22,7 +22,7 @@ export async function fetchFundRealtime(code: string, signal?: AbortSignal): Pro
 }
 
 export async function fetchFundPortfolio(code: string, signal?: AbortSignal): Promise<FundPortfolioResponse> {
-  const response = await fetch(`/api/fund/portfolio?code=${encodeURIComponent(code)}`, { signal });
+  const response = await fetch(`/api/fund/portfolio?code=${encodeURIComponent(code)}`, { signal, cache: "no-store" });
   return readJson<FundPortfolioResponse>(response);
 }
 
@@ -59,13 +59,18 @@ export async function fetchAIChat(code: string, isHeld: boolean, messages: AICha
   return result;
 }
 
+export async function fetchDragonBoard(day: string, signal: AbortSignal) {
+  const query = day ? "?date=" + encodeURIComponent(day) : "";
+  return readJson<DragonBoard>(await fetch("/api/market/dragon-tiger" + query, { signal, cache: "no-store" }));
+}
+
 export async function fetchRealtimeMarket(signal?: AbortSignal): Promise<RealtimeMarketResponse> {
   const response = await fetch("/api/market/dashboard", { signal, cache: "no-store" });
   return readJson<RealtimeMarketResponse>(response);
 }
 
-export async function fetchSecurityQuotes(codes: string[], signal?: AbortSignal): Promise<SecurityQuotesResponse> {
-  const response = await fetch(`/api/realtime/stocks?codes=${encodeURIComponent(codes.join(","))}`, { signal, cache: "no-store" });
+export async function fetchSecurityQuotes(codes: string[], signal?: AbortSignal, fund?: string): Promise<SecurityQuotesResponse> {
+  const response = await fetch(`/api/realtime/stocks?codes=${encodeURIComponent(codes.join(","))}${fund ? "&fund=" + encodeURIComponent(fund) : ""}`, { signal, cache: "no-store" });
   return readJson<SecurityQuotesResponse>(response);
 }
 
@@ -79,17 +84,17 @@ export async function fetchWatchlist(codes: string[], signal?: AbortSignal): Pro
 }
 
 export async function fetchRiskWorkspace(codes: string[], signal?: AbortSignal): Promise<RiskWorkspaceResponse> {
-  const response = await fetch(`/api/funds/risk?codes=${codesQuery(codes)}`, { signal });
+  const response = await fetch(`/api/funds/risk?codes=${codesQuery(codes)}`, { signal, cache: "no-store" });
   return readJson<RiskWorkspaceResponse>(response);
 }
 
 export async function fetchValuation(code: string, signal?: AbortSignal, includeIndustry = false): Promise<ValuationResponse> {
-  const response = await fetch(`/api/fund/valuation?code=${encodeURIComponent(code)}${includeIndustry ? "&includeIndustry=1" : ""}`, { signal });
+  const response = await fetch(`/api/fund/valuation?code=${encodeURIComponent(code)}${includeIndustry ? "&includeIndustry=1" : ""}`, { signal, cache: "no-store" });
   return readJson<ValuationResponse>(response);
 }
 
-export async function fetchFundNews(codes: string[], signal?: AbortSignal): Promise<NewsWorkspaceResponse> {
-  const response = await fetch(`/api/funds/news?codes=${codesQuery(codes)}`, { signal });
+export async function fetchFundNews(codes: string[], signal?: AbortSignal, review = false): Promise<NewsWorkspaceResponse> {
+  const response = await fetch(`/api/funds/news?review=${review ? 1 : 0}&codes=${codesQuery(codes)}`, { signal, cache: "no-store" });
   return readJson<NewsWorkspaceResponse>(response);
 }
 

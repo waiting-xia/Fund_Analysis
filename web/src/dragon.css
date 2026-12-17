@@ -1,0 +1,65 @@
+.dragon { margin-block: var(--gutter); color: var(--ink); font-size: 14px; }
+.dragon :is(.dtDate,.dtControls,.dtChoice,label,h3,footer,.dtBlank) {
+  display: flex; align-items: center; gap: 9px; flex-wrap: wrap;
+}
+.dragon .dtDate, .dragon footer, .dtBlank, .dtRank small { color: var(--muted); font-size: 12px; }
+.dtDate input { color: var(--ink); font: inherit; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 5px 8px; }
+.dtControls { padding-block: 14px; }
+.dtChoice { background: var(--surface-soft); border-radius: 9px; padding: 3px; }
+.dragon .dtChoice { gap: 2px; }
+.dtChoice button { color: var(--muted); padding: 5px 13px; border: 1px solid transparent; border-radius: 7px; background: none; }
+.dtChoice button[aria-pressed=true] { color: var(--accent); background: var(--surface); border-color: var(--line); box-shadow: 0 1px 3px #4626090d; font-weight: 650; }
+.dtControls label { cursor: pointer; font-size: 13px; padding: 6px; }
+.dtControls label input { accent-color: var(--accent); margin: 0; width: 14px; height: 14px; }
+.dtControls .textButton, .dtMore, .dragon footer a { margin-left: auto; color: var(--accent); }
+.dtColumns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dtRank { min-width: 0; }
+.dtRank:first-child { padding-right: var(--inset); border-right: 1px solid var(--line); }
+.dtRank + .dtRank { padding-left: var(--inset); }
+.dtRank h3 { margin: 0 0 9px; font-size: 15px; font-weight: 650; }
+.dtRank h3 small { font-weight: 400; }
+.dtScroll { max-height: 378px; overflow: auto; }
+.dtRank table { width: 100%; table-layout: fixed; border-spacing: 0; text-align: right; font-size: 13px; }
+.dtRank :is(th,td) { padding: 4px 9px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dtRank th { font-weight: 500; font-size: 12px; background: var(--surface-soft); color: var(--muted); height: 31px; position: sticky; top: 0; z-index: 1; }
+.dtRank tr > :first-child { width: 30%; text-align: left; }
+.dtRank tr > :nth-child(2) { width: 19%; }
+.dtRank tr > :nth-child(3) { width: 24%; text-align: center; }
+.dtRank td { height: 49px; border-bottom: 1px solid var(--line); }
+.dtRank tbody tr:hover { background: #fbf8f3; }
+.dtRank td b { display: block; overflow: hidden; text-overflow: ellipsis; font-weight: 600; }
+.dtRank td em { color: var(--accent); margin-left: 4px; font-size: 11px; font-style: normal; }
+.dtRank td:last-child { font-weight: 650; position: relative; }
+.dtRank td span { position: absolute; right: 0; top: 15%; height: 70%; background: currentColor; border-radius: 4px; opacity: .09; }
+.dragon .dtMore { color: var(--accent); margin-inline: auto; padding: 11px 18px 0; }
+.dtBlank { min-height: 86px; justify-content: center; text-align: center; }
+.dragon footer { margin-top: 12px; column-gap: 18px; row-gap: 4px; }
+
+@media (max-width: 1250px) {
+  .mast .mastInner nav :is(a,button) { padding-inline: .52em; }
+}
+@media (max-width: 1100px) and (min-width: 831px) {
+  .mast .mastInner nav svg { display: none; }
+}
+@media (max-width: 900px) {
+  .dtColumns { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .dtRank:first-child { padding: 0; border: none; }
+  .dtRank + .dtRank { padding: 0; }
+}
+@media (max-width: 530px) {
+  .dragon .dtControls { gap: 5px; }
+  .dtRank :is(th,td) { padding-inline: 2px; font-size: 12px; }
+  .dtRank tr > :first-child { width: 28%; }
+  .dtRank tr > :nth-child(2) { width: 20%; }
+  .dtRank tr > :nth-child(3) { white-space: normal; overflow-wrap: anywhere; }
+  .dtRank td em { display: block; margin-left: 0; }
+  .mast .mastInner nav :is(a,button) { padding-inline: .24em; }
+  .dragon footer a { margin-left: 0; }
+}
+@media (max-width: 360px) {
+  .dtRank tr > :first-child { width: 26%; }
+  .dtRank tr > :nth-child(2) { width: 21%; }
+  .dtRank tr > :nth-child(3) { width: 21%; }
+  .dtRank td b { white-space: normal; overflow-wrap: anywhere; }
+  .mast .mastInner nav :is(a,button) { padding-inline: .13em; }
+}

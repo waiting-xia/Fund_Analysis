@@ -18,6 +18,7 @@ export interface PerformanceSeries {
 export interface IndustryAllocation {
   name: string;
   weight: number;
+  /** 万元，单位无法核实时为空。 */
   marketValue: number | null;
   date: string;
 }
@@ -31,6 +32,7 @@ export interface Holding {
 }
 
 export interface HoldingChange {
+  thscode?: string;
   code: string;
   name: string;
   exchange?: string;
@@ -48,7 +50,7 @@ export interface FundMetrics {
 }
 
 export interface FundScore {
-  total: number;
+  total: number | null;
   label: string;
   dataCompleteness: number;
   reasons: string[];
@@ -56,7 +58,7 @@ export interface FundScore {
     key: string;
     label: string;
     weight: number;
-    score: number;
+    score: number | null;
     detail: string;
   }>;
   action: {
@@ -66,11 +68,34 @@ export interface FundScore {
   };
 }
 
+export interface DragonRow {
+  code: string;
+  thscode: string;
+  name: string;
+  days: 1 | 3;
+  changePercent: number | null;
+  net: number | null;
+  label: string | null;
+  buyCount: number | null;
+  sellCount: number | null;
+  themes: string[];
+}
+
+export interface DragonBoard {
+  tradeDate: string;
+  source: string;
+  retrievedAt: string;
+  org: DragonRow[];
+  hot: DragonRow[];
+  missing: ("org" | "hot")[];
+}
+
 export interface FundRealtime {
+  exchangeQuote?: { price: number; changePercent: number | null; timestamp: number | null; source: string };
   code: string;
   officialNav: number;
-  accumulatedNav: number;
-  officialGrowthPercent: number;
+  accumulatedNav: number | null;
+  officialGrowthPercent: number | null;
   officialNavDate: string;
   officialSource: string;
   estimatedNav?: number;
@@ -83,7 +108,25 @@ export interface FundRealtime {
   notice: string;
 }
 
+export interface QuantSummary {
+  asOf: string;
+  sessions: number;
+  r20: number | null;
+  r60: number | null;
+  drawdown: number | null;
+  peakDate: string | null;
+  benchmark: string | null;
+  excess: number | null;
+  fallbackDays: number;
+  headline: string;
+  review: string;
+}
+
 export interface FundData {
+  quant: QuantSummary | null;
+  stale: boolean;
+  fromPage: boolean;
+  historySource: string;
   code: string;
   name: string;
   valueKind: "nav" | "money";
@@ -103,7 +146,17 @@ export interface FundData {
   sources: { profile: string; history: string; holdings: string };
 }
 
+export interface AssetAllocation {
+  date: string;
+  stock: number | null;
+  bond: number | null;
+  cash: number | null;
+  netAssets: number | null;
+}
+
 export interface FundPortfolioResponse {
+  allocations: AssetAllocation[];
+  holdingSource: string | null;
   code: string;
   holdings: Holding[];
   holdingPeriod: string | null;
@@ -112,7 +165,7 @@ export interface FundPortfolioResponse {
   industries: IndustryAllocation[];
   industryPeriod: string | null;
   retrievedAt: string;
-  sources: { holdings: string; industries: string };
+  sources: { holdings: string; industries: string; allocations: string | null };
 }
 
 export interface AlipayFundChannel {
@@ -148,6 +201,9 @@ export interface FundSearchResponse {
 }
 
 export interface AIAnalysisResponse {
+  createdAt: number;
+  asOf: string;
+  estimateTime: string | null;
   analysisContractVersion: 2;
   analysis: string;
   model: string;
@@ -224,12 +280,15 @@ export interface SecurityQuote {
 
 export interface SecurityQuotesResponse {
   quotes: SecurityQuote[];
-  retrievedAt: string;
+  reference?: { items: Array<{ code: string; changePercent: number }>; url: string; fetchedAt: string } | null;
+  retrievedAt?: string;
   source?: string;
-  notice: string;
+  notice?: string;
 }
 
 export interface RealtimeMarketResponse {
+  closeDate?: string;
+  closeSource?: string;
   provider: string;
   session: {
     region: "cn" | "us";
@@ -245,7 +304,7 @@ export interface RealtimeMarketResponse {
   quotes: RealtimeQuote[];
   retrievedAt: string;
   notice: string;
-  totalAmount: number;
+  totalAmount: number | null;
   capitalFlow: {
     latest: null | {
       time: string;
@@ -380,6 +439,7 @@ export interface ValuationResponse {
 
 export interface NewsItem {
   type: "announcement" | "news";
+  partialTitle?: boolean;
   category: string;
   title: string;
   summary: string;
@@ -425,7 +485,7 @@ export interface ReportsResponse {
 }
 
 export interface McpProviderStatus {
-  provider: "eastmoney" | "ifind" | "alipay";
+  provider: "eastmoney" | "hithink" | "alipay" | "rag" | "pages";
   connected: boolean;
   configured: boolean;
   tools: string[];
