@@ -44,7 +44,12 @@ test("builds the React npm frontend", async () => {
   assert.match(bundle, /智能分析/);
   assert.match(bundle, /回撤走势/);
   assert.doesNotMatch(bundle, /数据已连接/);
-  assert.match(bundle, /更改持仓基金/);
+  assert.match(bundle, /编辑自选/);
+  assert.match(bundle, /买卖分析视角/);
+  assert.match(bundle, /已持有/);
+  assert.match(bundle, /未持有/);
+  assert.match(bundle, /维持空仓/);
+  assert.doesNotMatch(bundle, /更改持仓基金|添加到持仓|导出历史净值/);
   assert.doesNotMatch(bundle, /Claude 分析/);
   assert.doesNotMatch(bundle, /非盘中时段/);
   assert.doesNotMatch(bundle, /每 60 秒检查/);
@@ -55,6 +60,13 @@ test("restarts the Node API when server code changes in development", async () =
   const script = await readFile(new URL("../scripts/dev.mjs", import.meta.url), "utf8");
   assert.match(script, /--watch/);
   assert.match(script, /server\/index\.mjs/);
+});
+
+test("retired report endpoints are no longer available", async () => {
+  for (const [path, method] of [["reports", "GET"], ["reports/generate", "POST"]]) {
+    const response = await fundService.fetch(new Request("http://localhost/api/" + path, { method }));
+    assert.equal(response.status, 404);
+  }
 });
 
 test("rejects malformed fund codes", async () => {

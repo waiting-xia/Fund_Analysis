@@ -16,6 +16,7 @@
   --chart-benchmark: #6d7478;
   --radius: 16px;
   --shadow: 0 1px 2px #55341703;
+  --page-inset: clamp(12px, 3.25vw, 52px);
   --gutter: clamp(10px, .83vw, 16px);
   --inset: clamp(14px, 1.45vw, 24px);
   --columns: minmax(0, 1.72fr) minmax(380px, 1fr);
@@ -25,7 +26,7 @@ body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC"
 summary { cursor: pointer; }
 :focus-visible { outline: 2px solid #af693d; outline-offset: 2px; }
 button:disabled { cursor: default; opacity: .48; }
-.mastInner, .dashboardContent { max-width: 1720px; margin-inline: auto; padding-inline: var(--gutter); }
+.mastInner, .dashboardContent { max-width: 1720px; margin-inline: auto; padding-inline: var(--page-inset); }
 .dashboardContent { width: 100%; padding-top: 0; }
 .study, .mast { font-size: clamp(14px, 1.03vw, 17px); }
 .study a, .mast a { text-decoration: none; }
@@ -54,7 +55,7 @@ button:disabled { cursor: default; opacity: .48; }
 
 /* App bar and fund identity */
 .mast { position: sticky; top: 0; z-index: 40; background: var(--bg); }
-.mastInner { min-height: 62px; gap: clamp(10px, 1.2vw, 22px); padding-inline: calc(var(--gutter) + .7em); }
+.mastInner { min-height: 62px; gap: clamp(10px, 1.2vw, 22px); }
 .brand { font-weight: 700; font-size: 1.51em; color: #1d1916; gap: .42em; line-height: 1.25; white-space: nowrap; padding-right: 1.5em; border-right: 1px solid #d8d1cb; }
 .brand svg { width: 1.7em; height: 1em; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; fill: none; }
 .brand svg path { stroke-linejoin: round; }
@@ -63,14 +64,14 @@ button:disabled { cursor: default; opacity: .48; }
 .mast nav svg { font-size: 1.28em; stroke-width: 1.58; }
 .mast nav a[aria-current], .mast nav :is(a,button):hover { color: var(--accent); background: var(--tint); }
 .mast nav a[aria-current] { font-weight: 650; }
-.mast .searchBar { margin-left: auto; background: #ffffff48; border-radius: 22px; border-color: #d8d3cc; box-shadow: none; width: clamp(208px, 20vw, 336px); height: 37px; }
+.mast .searchBar { min-width: 0; margin-left: auto; background: #ffffff48; border-radius: 22px; border-color: #d8d3cc; box-shadow: none; width: clamp(208px, 20vw, 336px); height: 37px; }
 .mast .searchBar:focus-within { border-color: #c6a78b; background: var(--surface); }
 .mast .searchBar input { font-size: .95em; color: var(--ink); }
 .mast .searchBar input::placeholder { color: #82796f; }
 .mast .searchIcon { stroke: var(--muted); width: 1.25em; height: 1.25em; }
 .mast .searchBar > button { background: transparent; padding: 0 .8em; font-size: 13px; color: var(--accent); font-weight: 600; }
 .mast kbd { font-family: inherit; font-weight: 500; color: var(--muted); }
-.mast .searchSuggestions { border-color: var(--line); min-width: 320px; }
+.mast .searchSuggestions { left: auto; right: 0; border-color: var(--line); min-width: 320px; }
 .searchSuggestions button > span { min-width: 0; padding-right: 6px; }
 .searchSuggestions code { flex-shrink: 0; color: var(--accent); background: var(--surface-soft); font-size: 13px; }
 .searchSuggestions b { font-size: 14px; }
@@ -85,6 +86,12 @@ button:disabled { cursor: default; opacity: .48; }
 .identityMeta { flex-wrap: wrap; gap: 3px 0; font-size: .92em; color: #5d5650; margin-top: 2px; }
 .identityMeta > * + * { padding-left: 1em; margin-left: 1em; border-left: 1px solid #d5cec5; }
 .summaryButtons { flex-wrap: wrap; gap: .8em; }
+.perspective { display: inline-flex; padding: 3px; gap: 2px; border-radius: 10px; background: #f0ece7; }
+.perspective button { border: none; background: transparent; padding: 5px .9em; line-height: 20px; border-radius: 8px; color: var(--muted); }
+.perspective button:hover { color: var(--ink); }
+.perspective button[aria-pressed=true] { color: var(--accent); background: var(--surface); font-weight: 650; box-shadow: 0 1px 4px #63381520; }
+.summaryButtons .analyzeButton { background: var(--accent); color: white; border-color: var(--accent); }
+.summaryButtons .analyzeButton:hover:not(:disabled) { background: #713914; border-color: #713914; color: white; }
 .summaryMetrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); row-gap: 12px; }
 .study .summaryMetrics { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .summaryMetrics > div + div { border-left: 1px solid var(--line); padding-left: 2vw; }
@@ -167,10 +174,10 @@ button:disabled { cursor: default; opacity: .48; }
   gap: 1.2%; padding: 4px .7em; border-bottom: 1px solid var(--line);
 }
 .plainFeed .feedRow { grid-template-columns: 11% minmax(0, 1fr) 14%; }
-.stockList .feedRow { grid-template-columns: 24% 16% 17% 17% 1fr; }
+
 .feedRow > * { text-align: center; }
 :is(.feedRow:not(.feedColumns) a, .feedRow.feedColumns > :nth-last-child(2)) { text-align: left; }
-.stockList .feedRow.feedColumns > :nth-last-child(2) { text-align: center; }
+
 .feedRow.feedColumns { border: 1px solid #eeeae5; background: #f8f6f4; border-radius: 7px; color: #524b45; font-size: .94em; }
 .feedRow[data-active=true] { background: #f8f3ed; border-color: transparent; border-radius: 8px; }
 .newsRow a > * { display: block; }
@@ -195,10 +202,14 @@ button:disabled { cursor: default; opacity: .48; }
 .evidenceList dd { overflow-wrap: anywhere; }
 .researchCall, .decisionSheet footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 1.2em; border-top: 1px solid var(--line); }
 .researchCall { padding-block: .8em; }
-.researchCall span { font-size: 1.05em; font-weight: 550; }
-.researchCall small { color: var(--muted); }
+.researchCall span { font-size: 1.14em; font-weight: 700; color: var(--accent); }
+.decisionSheet small { color: var(--muted); }
+.study [data-action="买入"], .study [data-action="加仓"] { color: var(--up); }
+.study [data-action="卖出"] { color: var(--down); }
+.study [data-action="暂不判断"] { color: var(--muted); }
 .decisionSheet footer { padding-top: 9px; font-size: .92em; }
-.studyNote { color: var(--muted); padding: .45em var(--gutter) 1em; font-size: .81em; }
+.studyNote a { display: inline-flex; gap: 4px; align-items: center; color: var(--accent); }
+.studyNote { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px; color: var(--muted); padding: .45em var(--gutter) 1em; font-size: .81em; }
 
 /* Native dialogs keep the main cards stable as more detail is opened. */
 .paperDialog { color: var(--ink); padding: 20px; box-shadow: 0 16px 56px #38230926; max-height: 88dvh; max-width: calc(100% - 20px); }
@@ -222,18 +233,29 @@ body:has(dialog[open]) { overflow: hidden; }
 .compareTable th:first-child { white-space: normal; width: 32%; }
 .compareTable th { padding-block: 7px; }
 .compareTable small { display: block; }
-.basisDialog { width: 570px; }
-.dismiss { position: absolute; top: 14px; right: 14px; }
+.quantPanel { padding: 16px 20px; border-bottom: 1px solid var(--line); }
 .quantPanel header, .quantPanel header span, .factorLine, .reviewPoint b { display: flex; align-items: center; gap: 8px; }
-.quantPanel header { padding-right: 48px; justify-content: space-between; min-height: 30px; }
-.quantPanel h2 { font-size: 21px; margin: .7em 0; }
-.quantPanel dl { display: grid; grid-template-columns: repeat(2,1fr); gap: 12px; }
-.quantPanel dd { font-weight: 600; font-size: 18px; }
-.reviewPoint { padding: 12px; border-radius: 10px; background: var(--surface-soft); }
-.quantPanel details { margin: 1em 0; font-size: 14px; }
+.quantPanel header { flex-wrap: wrap; justify-content: space-between; gap: 4px; }
+.quantPanel header span, .reviewPoint b { color: var(--accent); font-weight: 650; }
+.quantVerdict { display: flex; align-items: center; gap: 6px 16px; flex-wrap: wrap; margin: 10px 0 14px; }
+.quantVerdict strong { color: var(--accent); font-size: 24px; }
+.quantVerdict span { flex: 1 1 220px; }
+.quantPanel dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px; padding-block: 14px; border-top: 1px solid var(--line); }
+.quantPanel dd { font-weight: 600; font-size: 18px; overflow-wrap: anywhere; }
+.quantPanel .triggerBand { font-size: 13px; font-weight: 400; color: var(--muted); }
+.reviewPoint { padding: 12px; font-size: 14px; border-radius: 10px; background: var(--surface-soft); }
+.reviewPoint b { margin-bottom: 4px; }
+.quantPanel details { margin-top: 12px; font-size: 14px; }
+.quantPanel small { display: block; margin-top: 12px; color: var(--muted); font-size: 13px; }
+.quantCompare > summary { padding: 12px 20px; color: var(--accent); font-size: 14px; border-bottom: 1px solid var(--line); }
 .assistantDialog { width: 860px; padding: 0; }
-.assistantDialog .aiWorkbenchHead { background: var(--surface-soft); }
+.assistantDialog .aiWorkbenchHead { flex-wrap: nowrap; gap: 10px; background: var(--surface-soft); }
+.assistantDialog .aiResearchTarget { min-width: 0; overflow-wrap: anywhere; }
+.assistantDialog .aiFundCode, .assistantDialog .circleButton { flex-shrink: 0; }
 .assistantDialog .aiEngineMeta { margin-left: auto; }
+.assistantDialog .aiEngineMeta span { overflow-wrap: anywhere; }
+.assistantDialog .modelRetry > div { flex: 1 1 260px; overflow-wrap: anywhere; }
+.assistantDialog .briefStart p { font-size: 14px; }
 .assistantDialog .aiMemory summary, .assistantDialog .aiFundCode { color: var(--accent); }
 .assistantDialog .aiFundCode { background: var(--tint); }
 .briefStart button:hover { background: #643614; }
@@ -246,7 +268,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .otherModules .moduleCard { align-self: stretch; }
 .otherModules .marketIndexGrid article { background: transparent; }
 .otherModules .newsMode button { padding: 6px 10px; }
-.otherModules .sourceFooter { flex-wrap: wrap; }
 .valuationStack { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gutter); }
 .otherModules .cardHeader { min-height: 56px; padding: 12px 16px; border-color: var(--line); }
 .otherModules .holdingChanges, .otherModules .valuationCard { display: flex; flex-direction: column; }
@@ -257,10 +278,10 @@ body:has(dialog[open]) { overflow: hidden; }
 .allocations h2 { display: flex; gap: 9px; align-items: center; margin: 0; font-size: 16px; }
 .otherModules .allocations dl { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .otherModules .allocations dd { font-size: 16px; }
-.otherModules :is(.riskStatGrid article,.valuationMetrics > div,.newsItem,.sourceFooter) { background: #fbfaf8; border-color: var(--line); }
+.otherModules :is(.riskStatGrid article,.valuationMetrics > div,.newsItem) { background: #fbfaf8; border-color: var(--line); }
 .otherModules :is(.fundTileTop em,.portfolioHeadingActions > button,.liveMeta button) { color: var(--accent); background: #f8f4ee; border-color: var(--line); }
 .otherModules :is(.emptyModule,.emptyModule b,.moduleNote,.newsItem p,.newsItem footer,.newsMeta,.newsItem footer span,.valuationMetrics span,.valuationMetrics small,.sectionHint,.liveMeta,.liveMeta .sessionClosed,.riskStatGrid dt,.riskFundHead code,.riskFundHead small,.changeList span:nth-child(2) small,.holdingQuote small) { color: var(--muted); }
-.otherModules :is(.correlationCard,.fundTile:not(.active),.newsItem,.sourceFooter,.newsMode button,.changeList > div,.sectionHeading) { border-color: var(--line); }
+.otherModules :is(.correlationCard,.fundTile:not(.active),.newsItem,.newsMode button,.changeList > div,.sectionHeading) { border-color: var(--line); }
 .otherModules .correlationMatrix .positive.c1 { color: #684725; background: #f5ece0; }
 .otherModules .correlationMatrix .positive.c2 { color: #65422a; background: #f0dbc4; }
 .otherModules .correlationMatrix .positive.c3 { color: #512c13; background: #dfb894; }
@@ -295,7 +316,7 @@ body:has(dialog[open]) { overflow: hidden; }
 @media (max-width: 960px) {
   :root { --columns: minmax(0, 1fr); }
   .sideMetrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mastInner { padding-inline: var(--gutter); }
+  .sideMetrics > :only-child { grid-column: 1 / -1; }
   .mast nav :is(a,button) { padding-inline: .54em; }
   .summaryButtons .paperButton { font-size: 13px; padding-inline: 10px; }
   .fundIdentity { flex-basis: 355px; }
@@ -322,12 +343,14 @@ body:has(dialog[open]) { overflow: hidden; }
   .mast nav { font-size: 13px; }
   .mast nav :is(a,button) { padding-inline: .38em; }
   .brand { font-size: 18px; gap: .25em; }
-  .mast .searchBar { width: auto; flex: 1; min-width: 0; padding-left: 8px; }
+  .mast .searchBar { width: auto; flex: 1; padding-left: 8px; }
   .mast .searchBar input { padding-inline: 5px; }
   .mast .searchBar > button { padding: 0 3px; }
-  .mast .searchSuggestions { left: auto; min-width: 0; right: -80px; width: calc(100vw - 16px); }
+  .mast .searchSuggestions { min-width: 0; right: -80px; width: calc(100vw - 2 * var(--page-inset)); }
   .sheet { padding: 11px; }
-  .summaryButtons { gap: 6px; width: 100%; }
+  .summaryButtons { gap: 8px; width: 100%; }
+  .perspective { flex: 1; font-size: 13px; }
+  .perspective button { flex: 1; padding-inline: 6px; white-space: nowrap; }
   .summaryButtons .paperButton { flex: auto; padding-inline: 4px; }
   .identityMeta { font-size: 12px; }
   .identityMeta > * + * { margin-left: 6px; padding-left: 6px; }
@@ -346,13 +369,13 @@ body:has(dialog[open]) { overflow: hidden; }
   .feedNav a { margin-left: auto; }
   .feedRows .feedRow { gap: 4px 10px; font-size: 13px; padding: 7px; }
   .feedRows .newsRow { grid-template-columns: auto minmax(0,1fr) auto auto; }
-  .feedRows:not(.stockList) .feedColumns { display: none; }
+  .feedRows .feedColumns { display: none; }
   .newsRow a { grid-row: 2; grid-column: 1 / -1; }
   .newsRow a > span { white-space: normal; line-height: 1.5; }
   .newsRow .impact { grid-column: 4; }
   .newsRow .stockPick { text-align: left; font-weight: 600; }
-  .stockList .feedRow { grid-template-columns: minmax(0, 1fr) 24% 24% 26%; column-gap: 0; padding-inline: 0; font-size: 12px; }
-  .stockList .feedRow > :nth-child(2) { display: none; }
+
+
   .scenario small { margin-left: 0; }
   .researchCall { column-gap: .65em; }
   .paperDialog:not(.assistantDialog) { padding: 12px; }

@@ -42,6 +42,16 @@ test("requires one explicit model action and confidence", () => {
   assert.equal(parseActionRecommendation("建议保持谨慎并继续观察", true), null);
 });
 
+test("keeps the selected perspective and refuses conflicting decisions", () => {
+  const sell = "操作建议：卖出\n建议置信度：中";
+  assert.equal(parseActionRecommendation(sell), null);
+  assert.equal(parseActionRecommendation(sell, true).action, "卖出");
+  assert.equal(parseActionRecommendation("操作建议：减仓\n建议置信度：中", false), null);
+  assert.equal(parseActionRecommendation("操作建议：持有\n建议置信度：低", false).perspective, "未持仓视角");
+  assert.equal(parseActionRecommendation(sell + "\n操作建议：买入", true), null);
+  assert.equal(parseActionRecommendation(sell + "\n建议置信度：高", true), null);
+});
+
 test("normalizes bounded user and assistant chat history", () => {
   assert.deepEqual(normalizeChatMessages([
     { role: "assistant", content: " 初始研究结论 " },

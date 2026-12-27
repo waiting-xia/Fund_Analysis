@@ -62,7 +62,7 @@ svg { width: 1em; height: 1em; }
 .dashboardContent { width: min(1460px, 100%); margin: 0 auto; padding: 26px clamp(22px, 3vw, 42px) 54px; }
 .eyebrow { color: #8898aa; font-size: 12px; font-weight: 800; letter-spacing: .16em; }
 
-.marketPanel, .portfolioPanel, .riskPanel, .newsPanel, .aiSection { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.marketPanel, .portfolioPanel, .riskPanel, .newsPanel { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
 .sectionHeading { min-height: 70px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 18px; border-bottom: 1px solid #edf1f5; }
 .sectionTitle { display: flex; align-items: center; gap: 11px; }
 .sectionTitle h2 { margin: 3px 0 0; font-size: 14px; }
@@ -180,77 +180,19 @@ svg { width: 1em; height: 1em; }
 .tileSkeleton i:nth-child(2) { width: 92%; height: 35px; }
 .tileSkeleton i:nth-child(3) { width: 50%; height: 10px; }
 
-.fundDetail { margin-top: 18px; scroll-margin-top: 90px; }
-.fundDetail > * { border: 1px solid var(--line); background: var(--surface); }
 .toastMessage { width: fit-content; margin: 8px 0 0 auto; padding: 8px 11px; display: flex; align-items: center; gap: 6px; border: 1px solid #c6e7dc; border-radius: 9px; color: #14765e; background: #edf9f5; font-size: 12px; box-shadow: var(--shadow); }
 
-.analysisGrid { margin-top: 18px; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, .8fr); gap: 18px; border: 0 !important; background: transparent !important; }
 .insightGrid { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 18px; border: 0 !important; background: transparent !important; }
-.moduleCard, .chartCard { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
-.cardHeader, .cardHead { min-height: 70px; padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #edf1f5; }
-.cardHeader > div, .cardHead > div { display: flex; align-items: center; gap: 10px; }
+.moduleCard { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.cardHeader { min-height: 70px; padding: 15px 18px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid #edf1f5; }
+.cardHeader > div { display: flex; align-items: center; gap: 10px; }
 .cardIcon { width: 34px; height: 34px; border-radius: 10px; }
 .cardIcon svg { width: 17px; height: 17px; }
-.cardHeader small, .cardHeader h2, .cardHead h2, .cardHead p { margin: 0; display: block; }
+.cardHeader small, .cardHeader h2 { margin: 0; display: block; }
 .cardHeader small { color: #909dad; font-size: 12px; font-weight: 750; letter-spacing: .14em; }
-.cardHeader h2, .cardHead h2 { margin-top: 4px; font-size: 12px; }
+.cardHeader h2 { margin-top: 4px; font-size: 12px; }
 .cardHeader > em { color: #8593a4; font-size: 12px; font-style: normal; }
-.chartHead h2 { display: flex; align-items: center; gap: 7px; }
-.chartHead h2 svg { color: #2867d9; }
-.chartHead p { margin-top: 5px; color: #7b8999; font-size: 12px; }
-.rangeSwitch { padding: 2px; display: flex; gap: 0 !important; border: 1px solid #e0e6ec; border-radius: 8px; background: #f5f7f9; }
-.rangeSwitch button { min-width: 42px; height: 28px; padding: 0 10px; border: 0; border-radius: 6px; color: #758497; background: transparent; font-size: 12px; }
-.rangeSwitch button:hover { color: #334d67; background: #ebf0f4; }
-.rangeSwitch button.active { color: #173f64; background: #fff; box-shadow: 0 1px 4px rgba(34, 56, 79, .12); }
-.chartContext { min-height: 54px; padding: 10px 17px 12px; display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px; border-bottom: 1px solid #e9eef2; background: #fbfcfd; }
-.performanceLegend { min-width: 0; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; gap: 8px 18px; }
-.performanceLegend > span { min-width: 0; width: 100%; display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; align-items: center; gap: 6px; color: #53687c; }
-.performanceLegend i, .performanceTooltip i { width: 18px; height: 0; display: block; border-top: 2px solid var(--chart-fund); }
-.performanceLegend i.peer, .performanceTooltip i.peer { border-top-color: var(--chart-peer); border-top-style: dashed; }
-.performanceLegend i.benchmark, .performanceTooltip i.benchmark { border-top-color: var(--chart-benchmark); border-top-style: dotted; }
-.performanceLegend b { min-width: 0; overflow: hidden; font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.performanceLegend strong { font: 700 11px/1.2 Consolas, "SFMono-Regular", monospace; }
-.performanceLegend strong.positive, .performanceTooltip b.positive { color: var(--up); }
-.performanceLegend strong.negative, .performanceTooltip b.negative { color: var(--down); }
-.performanceLegend strong.flat, .performanceTooltip b.flat { color: #6f7f90; }
-.industryContext { min-width: 0; width: 100%; padding-top: 9px; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 7px; border-top: 1px solid #e5ebf0; color: #758599; font-size: 12px; }
-.industryContext b { color: #53677b; font-size: 12px; font-weight: 600; }
-.industryContext > span:not(.contextLoading):not(.contextEmpty) { padding-left: 7px; border-left: 1px solid #dce4ea; }
-.industryContext em { margin-left: 4px; color: #356991; font-style: normal; font-weight: 700; }
-.industryContext time { margin-left: auto; color: #8d99a7; font: 500 11px/1 Consolas, monospace; }
-
-.performancePlot { height: 286px; position: relative; overflow: hidden; background: #fff; touch-action: none; }
 .performanceSvg { width: 100%; height: 100%; display: block; overflow: visible; }
-.chartGrid line { stroke: #e6ebef; stroke-width: 1; vector-effect: non-scaling-stroke; }
-.chartGrid line.zeroLine { stroke: #b9c5cf; }
-.chartGrid text, .chartDates text { fill: #8795a4; font: 500 11px/1 "Segoe UI", "PingFang SC", sans-serif; }
-.fundArea { fill: url(#fund-return-area); pointer-events: none; }
-.fundAreaStart { stop-color: var(--chart-fund); stop-opacity: .1; }
-.fundAreaEnd { stop-color: var(--chart-fund); stop-opacity: 0; }
-.seriesLine { fill: none; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-.seriesLine.fund { stroke: var(--chart-fund); stroke-width: 2.5; }
-.seriesLine.peer { stroke: var(--chart-peer); stroke-width: 1.6; stroke-dasharray: 6 5; }
-.seriesLine.benchmark { stroke: var(--chart-benchmark); stroke-width: 1.6; stroke-dasharray: 2 5; }
-.latestMarkers circle, .chartCrosshair circle { vector-effect: non-scaling-stroke; }
-.latestMarkers circle.fund, .chartCrosshair circle.fund { fill: var(--chart-fund); }
-.latestMarkers circle.peer, .chartCrosshair circle.peer { fill: var(--chart-peer); }
-.latestMarkers circle.benchmark, .chartCrosshair circle.benchmark { fill: var(--chart-benchmark); }
-.latestMarkers circle { stroke: #fff; stroke-width: 1.5; }
-.chartCrosshair line { stroke: #99a8b6; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
-.chartCrosshair circle { stroke: #fff; stroke-width: 2; }
-.performanceTooltip { width: min(210px, calc(100% - 16px)); padding: 11px 12px; position: absolute; z-index: 4; pointer-events: none; border: 1px solid #ccd7e0; border-radius: 8px; background: rgba(255, 255, 255, .97); box-shadow: 0 10px 28px rgba(26, 46, 66, .13); backdrop-filter: blur(8px); }
-.performanceTooltip header { margin-bottom: 8px; padding-bottom: 7px; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e6ebef; }
-.performanceTooltip time { color: #314b63; font: 700 11px/1 Consolas, monospace; }
-.performanceTooltip small { color: #8a97a4; font-size: 12px; }
-.performanceTooltip > div { min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.performanceTooltip > div + div { margin-top: 7px; }
-.performanceTooltip > div > span { min-width: 0; display: flex; align-items: center; gap: 7px; }
-.performanceTooltip em { overflow: hidden; color: #596c7e; font-size: 12px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
-.performanceTooltip b { flex: 0 0 auto; font: 700 11px/1 Consolas, monospace; }
-.chartFootnote { min-height: 34px; padding: 7px 17px 10px; display: flex; align-items: center; gap: 7px 16px; color: #8995a2; font-size: 12px; }
-.chartFootnote time { margin-left: auto; font: 500 11px/1 Consolas, monospace; }
-.emptyChart { height: 100%; display: grid; place-items: center; color: #8794a2; font-size: 12px; }
-
 .moduleNote { margin: 0; padding: 10px 16px 13px; display: flex; align-items: flex-start; gap: 6px; color: #929eac; font-size: 12px; line-height: 1.5; }
 .moduleNote svg { margin-top: 1px; flex: 0 0 auto; }
 
@@ -313,10 +255,7 @@ svg { width: 1em; height: 1em; }
 .riskStatGrid dl div { min-width: 0; padding: 9px 10px; border-radius: 9px; background: #fff; text-align: left; }
 .riskStatGrid dt { color: #8c99aa; font-size: 12px; }
 .riskStatGrid dd { margin: 4px 0 0; font-size: 12px; font-weight: 750; }
-.riskSignal { width: fit-content; max-width: 96px; padding: 5px 8px; flex: 0 0 auto; overflow: hidden; border-radius: 8px; color: #506e94; background: #eaf0f7; font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.riskSignal.positive { color: #14785f; background: #e7f6f1; }
-.riskSignal.caution { color: #93641d; background: #fff2da; }
-.riskSignal.danger { color: #a84b53; background: #ffedef; }
+.riskSignal { width: fit-content; max-width: 96px; padding: 5px 8px; flex: 0 0 auto; overflow: hidden; border-radius: 8px; color: var(--accent); background: var(--surface-soft); font-size: 12px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .correlationCard { padding: 15px; border: 1px solid #e7ecf1; border-radius: 13px; }
 .correlationHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .correlationHead b, .correlationHead small { display: block; }
@@ -355,7 +294,6 @@ svg { width: 1em; height: 1em; }
 .newsItem footer { margin-top: auto; padding-top: 11px; display: flex; justify-content: space-between; gap: 8px; color: #929daa; font-size: 12px; }
 .newsItem footer span:last-child { display: flex; align-items: center; gap: 3px; color: #59769a; }
 
-.aiSection { overflow: hidden; }
 .aiWorkbench { margin: 16px 18px 18px; overflow: hidden; border: 1px solid #dce4eb; border-radius: 14px; background: #fff; }
 .aiWorkbenchHead { min-height: 62px; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid #e9eef2; background: #fbfcfd; }
 .aiResearchTarget { display: flex; align-items: center; gap: 10px; }
@@ -470,14 +408,6 @@ svg { width: 1em; height: 1em; }
 .aiError b { font-size: 12px; }
 .aiError p { margin: 4px 0 0; color: #8b6a72; font-size: 12px; }
 
-.sourceFooter { margin-top: 18px; padding: 16px 18px; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 24px; border: 1px solid #dfe6ed; border-radius: 15px; background: #f8fafc; }
-.sourceFooter > div { display: flex; align-items: center; gap: 9px; }
-.sourceFooter > div > svg { width: 18px; height: 18px; color: #6480a2; }
-.sourceFooter b, .sourceFooter small { display: block; }
-.sourceFooter b { font-size: 12px; }
-.sourceFooter small { margin-top: 4px; color: #8b98a8; font-size: 12px; }
-.sourceFooter p { margin: 0; color: #8694a5; font-size: 12px; text-align: center; }
-.sourceFooter a { display: flex; align-items: center; gap: 5px; color: #3e6d9f; text-decoration: none; font-size: 12px; }
 .fundError { justify-content: flex-start; border-radius: var(--radius); background: #fff7f7; }
 .fundError svg { color: var(--coral); }
 .fundError b, .fundError p { display: block; margin: 0; }
@@ -489,7 +419,7 @@ svg { width: 1em; height: 1em; }
 :is(.otherModules, .aiWorkbench) p { font-size: 12px !important; line-height: 1.65; }
 :is(.otherModules, .aiWorkbench) :is(button, input) { font-size: 12px !important; }
 .workspace :is(.eyebrow, .sectionHint, .liveMeta, .moduleNote, .newsMeta, .newsItem footer, .aiKicker, .aiActionLabel) { font-size: 12px !important; line-height: 1.5; }
-.workspace :is(.marketIndexGrid b, .marketMetrics b, .fundTileTop b, .cardHeader h2, .cardHead h2, .factorList span b, .actionBox b, .changeList span:nth-child(2) b, .changeList strong, .riskFundHead b, .riskStatGrid dd, .correlationHead b, .newsItem h3, .aiResearchTarget b, .aiPipeline b, .aiLoadingTitle b, .aiError b, .sourceFooter b) { font-size: 13px !important; }
+.workspace :is(.marketIndexGrid b, .marketMetrics b, .fundTileTop b, .cardHeader h2, .factorList span b, .actionBox b, .changeList span:nth-child(2) b, .changeList strong, .riskFundHead b, .riskStatGrid dd, .correlationHead b, .newsItem h3, .aiResearchTarget b, .aiLoadingTitle b, .aiError b) { font-size: 13px !important; }
 .workspace :is(.riskSignal, .correlationHead em, .correlationMatrix > *, .correlationAlert, .correlationOk, .severity) { font-size: 12px !important; }
 .workspace :is(.aiEngineMeta > span, .aiActionPanel dt, .aiActionPanel dd, .aiEvidence span) { font-size: 12px !important; line-height: 1.5; }
 .workspace .aiEvidence b { font-size: 12px !important; }
@@ -498,7 +428,6 @@ svg { width: 1em; height: 1em; }
 .workspace :is(.aiMemory > header small, .aiMemory > header > em, .aiMemorySettings > label > span, .aiMemorySectors > span, .aiMemory > p) { font-size: 12px !important; }
 .workspace :is(.aiConversation > header h4, .aiConversationEmpty > p, .aiMessageList article p, .aiConversation textarea) { font-size: 13px !important; }
 .workspace :is(.aiConversation > header p, .aiConversationEmpty button, .aiMessageList article small, .aiConversation form small, .aiConversation form button) { font-size: 12px !important; }
-.sidebar :is(small, .sidebarDisclaimer, nav > span) { font-size: 12px; }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes shimmer { to { background-position: -200% 0; } }
@@ -509,7 +438,6 @@ svg { width: 1em; height: 1em; }
   .portfolioEditor { grid-template-columns: 1fr; }
   .portfolioEditorActions { grid-column: 1; }
   .slotCancel { grid-column: 1 / -1; justify-self: end; }
-  .analysisGrid { grid-template-columns: 1fr; }
   .riskLayout { grid-template-columns: 1fr; }
 }
 
@@ -522,9 +450,6 @@ svg { width: 1em; height: 1em; }
   .slotCancel { grid-column: 1; }
   .insightGrid { grid-template-columns: 1fr; }
   .newsGrid { grid-template-columns: repeat(2, 1fr); }
-  .chartContext { grid-template-columns: 1fr; }
-  .performanceLegend { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .industryContext { justify-content: flex-start; }
 }
 
 @media (max-width: 640px) {
@@ -543,20 +468,10 @@ svg { width: 1em; height: 1em; }
   .portfolioEditorActions > span { width: 100%; }
   .slotPicker { margin: 12px 13px 0; }
   .slotOptions { grid-template-columns: repeat(2, 1fr); }
-  .analysisGrid, .insightGrid { gap: 12px; margin-top: 12px; }
+  .insightGrid { gap: 12px; margin-top: 12px; }
   .changeList > div { grid-template-columns: 28px minmax(0, 1fr) auto; }
   .changeList > div > strong { grid-column: 2 / -1; justify-self: end; }
   .holdingQuote { padding-right: 0; border-right: 0; }
-  .chartContext { align-items: flex-start; }
-  .industryContext { max-width: 100%; }
-  .chartHead { align-items: flex-start; flex-direction: column; }
-  .rangeSwitch { width: 100%; }
-  .rangeSwitch button { min-width: 0; flex: 1; }
-  .performanceLegend { width: 100%; grid-template-columns: 1fr; }
-  .industryContext time { width: 100%; margin-left: 0; padding-top: 2px; }
-  .performancePlot { height: 238px; }
-  .chartFootnote { flex-wrap: wrap; }
-  .chartFootnote time { width: 100%; margin-left: 0; }
   .riskLayout { padding: 13px; }
   .correlationCard { overflow-x: auto; }
   .correlationMatrix { min-width: 330px; }
@@ -582,8 +497,6 @@ svg { width: 1em; height: 1em; }
   .aiConversation form button { align-self: flex-end; }
   .aiError { padding: 24px 18px; grid-template-columns: 42px 1fr; }
   .aiError > button { grid-column: 2; justify-self: start; }
-  .sourceFooter { grid-template-columns: 1fr; gap: 10px; }
-  .sourceFooter p { text-align: left; }
 }
 
 @media (max-width: 680px) {

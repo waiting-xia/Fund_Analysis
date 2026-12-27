@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { FormEvent, KeyboardEvent, RefObject } from "react";
 import { fetchAIAnalysis, fetchAIChat } from "../api";
 import { Icon } from "./Icon";
-import type { AIAnalysisResponse, AIChatMessage, InvestorMemory, FundData } from "../types";
+import type { AIAnalysisResponse, AIChatMessage, InvestorMemory, FundData, QuantSignal } from "../types";
 
 import { SignalEngine } from "./SignalEngine";
 import { percent } from "../performance";
@@ -85,7 +85,7 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
   fund: FundData; dialog: RefObject<HTMLDialogElement | null>; isHeld: boolean; sectors?: string[]; estimateTime?: string; outdated: boolean;
 }) {
   const { code, name, quant, latest: { date: asOf } } = fund;
-  const basis = useRef<HTMLDialogElement>(null);
+
   const [status, setStatus] = useState<AnalysisStatus>("idle");
   const [analysis, setAnalysis] = useState("");
   const [model, setModel] = useState("OpenAI-compatible");
@@ -103,6 +103,8 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState("");
   const [memory, setMemory] = useState<InvestorMemory>(loadInvestorMemory);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => pending.current?.abort(), []);
   const recordedSectorQuery = useRef(false);
   const sectorKey = sectors.slice(0, 3).join("|");
 
@@ -139,6 +141,11 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
     key: Key,
     value: InvestorMemory[Key],
   ) => {
+    pending.current?.abort();
+    setStatus("idle");
+    setEvidence(undefined);
+    setRecommendation(null);
+    setChatSending(false);
     setMemory((current) => {
       const next = { ...current, [key]: value };
       persistInvestorMemory(next);
@@ -147,13 +154,16 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
   };
 
   const run = async () => {
+    const controller = new AbortController();
+    pending.current = controller;
     setStatus("loading");
     setError("");
     setChatMessages([]);
     setChatInput("");
     setChatError("");
     try {
-      const result = await fetchAIAnalysis(code, isHeld, memory);
+      const result = await fetchAIAnalysis(code, isHeld, memory, controller.signal);
+      if (controller.signal.aborted) return;
       setAnalysis(result.analysis);
       setRecommendation(result.actionRecommendation);
       setModel(result.model);
@@ -167,6 +177,7 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
       });
       setStatus("done");
     } catch (reason) {
+      if (controller.signal.aborted) return;
       setError(reason instanceof Error ? reason.message : "模型服务暂时不可用");
       setStatus("error");
     }
@@ -176,6 +187,8 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
     event.preventDefault();
     const question = chatInput.trim();
     if (!question || chatSending || status !== "done") return;
+    const controller = new AbortController();
+    pending.current = controller;
     const userMessage: ConversationMessage = { id: `user-${Date.now()}`, role: "user", content: question };
     const nextVisibleMessages = [...chatMessages, userMessage];
     setChatMessages(nextVisibleMessages);
@@ -187,7 +200,8 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
         ...(analysis ? [{ role: "assistant" as const, content: analysis }] : []),
         ...nextVisibleMessages.map(({ role, content }) => ({ role, content })),
       ].slice(-12);
-      const result = await fetchAIChat(code, isHeld, history, memory);
+      const result = await fetchAIChat(code, isHeld, history, memory, controller.signal);
+      if (controller.signal.aborted) return;
       setChatMessages((current) => [...current, {
         id: `assistant-${Date.now()}`,
         role: "assistant",
@@ -195,9 +209,10 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
       }]);
 
     } catch (reason) {
+      if (controller.signal.aborted) return;
       setChatError(reason instanceof Error ? reason.message : "对话服务暂时不可用");
     } finally {
-      setChatSending(false);
+      if (!controller.signal.aborted) setChatSending(false);
     }
   };
 
@@ -209,7 +224,18 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
   };
 
   const changed = outdated || (evidence && (evidence.asOf !== asOf || (evidence.estimateTime || undefined) !== estimateTime));
-  const current = !changed && status === "done" && recommendation;
+  const current = fund.modelConfigured && !changed && status === "done" && recommendation;
+  // Cached data can predate this contract or lag a newer published NAV. A
+  // changing intraday estimate alone only invalidates the model's snapshot.
+  const signal: QuantSignal = !outdated && fund.quantSignal ? fund.quantSignal : {
+    entry: "暂不判断", held: "暂不判断", thresholds: null,
+    reason: outdated ? "历史净值尚未与最新披露核对。" : "当前接口没有返回量化建议。",
+    review: outdated ? "待最新净值同步后复核。" : "请更新服务并刷新基金详情。",
+  };
+  const action = isHeld ? signal.held : signal.entry;
+  const panel = <SignalEngine fund={fund} signal={signal} isHeld={isHeld}/>;
+  const decision = current && (!isHeld && current.action === "持有" ? "维持空仓"
+    : isHeld && current.action === "买入" ? "加仓" : current.action);
   const open = () => dialog.current?.showModal();
   return <>
     <article className="sheet decisionSheet" id="ai-panel">
@@ -221,38 +247,39 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
         <div><dt>风险</dt><dd>{fund.stale || outdated ? "历史数据待更新，暂不判断当前方向。" : !quant
           ? "七日年化不代表未来实际收益。" : quant.drawdown == null
           ? "样本不足，暂不计算 60 日回撤。" : `距 60 日高点回撤 ${percent(quant.drawdown)}${sectors[0] ? "，第一行业：" + sectors[0] : ""}`}</dd></div>
-        <div><dt>复核</dt><dd>{quant?.review ?? "对照近期每万份收益，核实申赎安排。"}</dd></div>
+        <div><dt>{current ? "复核" : "依据"}</dt><dd>{current && quant ? quant.review : signal.reason}</dd></div>
       </dl>
       <div className="researchCall" aria-live="polite">
-        <b>{current ? "研究判断" : "量化观察"}</b>
-        <span>{current ? (current.action === "持有" && !isHeld ? "维持空仓" : current.action)
-          : changed ? "待更新" : quant?.headline ?? "关注收益稳定性"}</span>
+        <b>{current ? "模型建议" : "量化建议"}</b>
+        <span data-action={current ? decision : action}>{current ? decision : action}</span>
         {current && <small>置信度{current.confidence}</small>}
-        {status === "loading" && <small>分析中…</small>}
+        {fund.modelConfigured && status === "loading" && <small>模型分析中…</small>}
       </div>
       <footer>
-        <button className="textButton" onClick={() => basis.current?.showModal()}>查看依据 <Icon name="arrowRight"/></button>
-        <button className="paperButton" onClick={open}><Icon name="chat"/>{current ? "追问助手" : "研究助手"}</button>
+        <small>{isHeld ? "已持有" : "未持有"} · 仅供研究</small>
+        <button className="paperButton" onClick={open}><Icon name={current ? "chat" : "arrowRight"}/>{current ? "查看结论与追问" : "查看依据"}</button>
       </footer>
     </article>
-    <dialog className="paperDialog basisDialog" ref={basis} aria-label="量化依据">
-      <button className="circleButton dismiss" aria-label="关闭" onClick={() => basis.current?.close()}><Icon name="close"/></button>
-      <SignalEngine fund={fund} onAnalyze={() => { basis.current?.close(); open(); }}/>
-    </dialog>
-    <dialog className="paperDialog assistantDialog" ref={dialog} aria-label="研究助手">
+    <dialog className="paperDialog assistantDialog" ref={dialog} aria-label="买卖分析">
     <article className="aiWorkbench">
     <header className="aiWorkbenchHead">
       <div className="aiResearchTarget">
         <span className="aiFundCode">{code}</span>
-        <div><small>智能分析</small><b>{name}</b></div>
+        <div><small>{fund.modelConfigured ? "智能分析" : "买卖分析"} · {isHeld ? "已持有" : "未持有"}</small><b>{name}</b></div>
       </div>
       <div className="aiEngineMeta">
         <small>分析引擎</small>
-        <span><i/>{model}</span>
+        <span>{current ? model : "净值量化规则"}</span>
       </div>
       <button className="circleButton" aria-label="关闭" onClick={() => dialog.current?.close()}><Icon name="close"/></button>
     </header>
 
+    {current ? <details className="quantCompare">
+      <summary>对照量化建议 · {action}</summary>
+      {panel}
+    </details> : panel}
+
+    {fund.modelConfigured && <>
     <details className="aiMemory">
       <summary>投资偏好记忆 · {memory.riskPreference} / {memory.investmentHorizon} / {memory.executionPreference}</summary>
       <div className="aiMemorySettings">
@@ -261,12 +288,12 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
         <label><span>买卖方式</span><select value={memory.executionPreference} onChange={(event) => updateMemory("executionPreference", event.target.value as InvestorMemory["executionPreference"])}><option>分批交易</option><option>定投为主</option><option>一次性交易</option></select></label>
         <div className="aiMemorySectors"><span>常查板块</span><div>{memory.frequentSectors.length ? memory.frequentSectors.slice(0, 5).map((sector) => <i key={sector.name}>{sector.name}<small>{sector.count}</small></i>) : <em>查询基金后自动积累</em>}</div></div>
       </div>
-      <p><Icon name="info"/>模型会据此调整分批比例、观察周期和触发条件；偏好与风险冲突时仍以风险约束优先。</p>
+      <p><Icon name="info"/>偏好仅用于模型分析，不改变净值量化规则。</p>
     </details>
 
     {status === "idle" && <div className="briefStart">
-      <div><h3>哪些变化值得调整仓位？</h3>
-      <p>结合净值、重仓股行情、公告和新闻，给出判断依据、反向证据和下一次复核条件。</p></div>
+      <div><h3>结合资讯做进一步分析</h3>
+      <p>让模型结合重仓股行情、公告、新闻和投资偏好独立判断。</p></div>
       <button type="button" onClick={run}>生成分析与追问<Icon name="arrowRight"/></button>
     </div>}
 
@@ -284,7 +311,7 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
       {evidence && <p className="evidenceDate">历史净值截至 {evidence.asOf}{evidence.estimateTime && ` · 估算 ${evidence.estimateTime}`}</p>}
       {changed && <p className="dataWarning">当前数据与分析快照不同，请重新分析。</p>}
       {current && recommendation && <section className={`aiDecision ${actionTone(recommendation.action)}`}>
-        <div className="aiDecisionPrimary"><span>当前操作建议</span><strong>{recommendation.action}</strong></div>
+        <div className="aiDecisionPrimary"><span>当前操作建议</span><strong>{decision}</strong></div>
         <dl><div><dt>建议置信度</dt><dd>{recommendation.confidence}</dd></div><div><dt>判断视角</dt><dd>{recommendation.perspective}</dd></div></dl>
         <small><Icon name="info"/>基于当前公开数据与模型推理，不会自动执行交易</small>
       </section>}
@@ -292,9 +319,9 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
         {informationMeta.count > 0 && <div className="aiEvidence"><Icon name="database"/><span><b>{informationMeta.count} 条公开信息</b>{informationMeta.asOf ? `最新至 ${informationMeta.asOf.slice(0, 10)}` : "已完成时点校验"}</span></div>}
         {informationMeta.knowledgeCount > 0 && <div className="aiEvidence"><Icon name="layers"/><span><b>{informationMeta.knowledgeCount} 条理论依据</b>{informationMeta.knowledgeSources.length ? informationMeta.knowledgeSources.slice(0, 3).join("、") : "本地金融理论知识库"}</span></div>}
       </div>
-      <div className="ai-content">{analysisWithoutDecisionHeader(analysis)}</div>
+      {!changed && <div className="ai-content">{analysisWithoutDecisionHeader(analysis)}</div>}
       <footer className="aiResultActions"><small>结论基于本次数据快照，数据变化后应重新评估。</small><button type="button" onClick={run} disabled={chatSending}><Icon name="refresh"/>重新分析</button></footer>
-      <section className="aiConversation">
+      {!changed && <section className="aiConversation">
         <header>
           <div><span><Icon name="sparkles"/></span><div><small>CONTEXTUAL DIALOGUE</small><h4>追问当前研究结论</h4></div></div>
           <p>每轮重新校验基金数据、近期信息与金融理论</p>
@@ -321,14 +348,14 @@ export function AIAnalysis({ fund, dialog, isHeld, sectors = [], estimateTime, o
           />
           <div><small>{chatError || "Enter 发送 · Shift + Enter 换行 · 不会自动执行交易"}</small><button type="submit" disabled={!chatInput.trim() || chatSending}>{chatSending ? "分析中" : "发送问题"}<Icon name="arrowRight"/></button></div>
         </form>
-      </section>
+      </section>}
     </div>}
 
-    {status === "error" && <div className="aiError">
-      <span><Icon name="alert"/></span>
-      <div><small>ANALYSIS REQUEST FAILED</small><b>智能分析暂不可用</b><p>{error}</p></div>
-      <button type="button" onClick={run}><Icon name="refresh"/>重新尝试</button>
+    {status === "error" && <div className="briefStart modelRetry" role="status">
+      <div><b>模型暂不可用，上方为量化结果</b><p>{error}</p></div>
+      <button type="button" onClick={run}><Icon name="refresh"/>重试模型分析</button>
     </div>}
+    </>}
     </article>
     </dialog>
   </>;

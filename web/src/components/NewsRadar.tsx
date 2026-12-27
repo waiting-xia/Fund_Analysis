@@ -7,17 +7,17 @@ function date(value: string) {
   return value.slice(0, 10);
 }
 
-export function NewsRadar({ data, loading, portfolio, review, error, onScope, onReview }: {
-  portfolio: boolean; review: boolean; error: string; onScope: (value: boolean) => void; onReview: () => void;
+export function NewsRadar({ code, data, loading, portfolio, review, error, onScope, onReview }: {
+  code: string; portfolio: boolean; review: boolean; error: string; onScope: (value: boolean) => void; onReview: () => void;
   data: NewsWorkspaceResponse | null; loading: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const items = expanded ? data?.items || [] : data?.items.slice(0, 6) || [];
   return <section className="newsPanel" id="news">
     <header className="sectionHeading">
-      <div className="sectionTitle"><span className="sectionIcon violet"><Icon name="newspaper"/></span><div><span className="eyebrow">INTELLIGENCE FEED</span><h2>资讯雷达</h2></div></div>
+      <div className="sectionTitle"><span className="sectionIcon violet"><Icon name="newspaper"/></span><div><span className="eyebrow">INTELLIGENCE FEED</span><h2>{portfolio ? "自选资讯" : code + " · 基金资讯"}</h2></div></div>
       <div className="newsMode"><button aria-pressed={!portfolio} onClick={() => onScope(false)}>当前基金</button>
-        <button aria-pressed={portfolio} onClick={() => onScope(true)}>全部持仓</button>
-        <button onClick={onReview}>{review ? "恢复自动更新" : "模型复核"}</button>{data?.items.length ? <button type="button" onClick={() => setExpanded((value) => !value)}>{expanded ? "收起" : `查看全部 ${data.items.length} 条`}</button> : null}</div>
+        <button aria-pressed={portfolio} onClick={() => onScope(true)}>全部自选</button>
+        <button onClick={onReview}>{review ? "恢复自动更新" : "模型复核"}</button>{data && data.items.length > 6 ? <button type="button" onClick={() => setExpanded((value) => !value)}>{expanded ? "收起" : `查看全部 ${data.items.length} 条`}</button> : null}</div>
     </header>
     {review && <p className="moduleNote">{loading ? "正在复核…" : data?.mode || "复核不可用"} · 本次快照已暂停自动更新</p>}
     {error && <p className="dataWarning">资讯更新失败，已有信息可能滞后。</p>}

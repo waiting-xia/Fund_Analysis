@@ -44,7 +44,6 @@ try {
     `/api/funds/risk?codes=${codes}`,
     "/api/market/dashboard",
     "/api/fund/valuation?code=161725",
-    `/api/reports?codes=${codes}`,
   ]) {
     const response = await fundService.fetch(new Request(`http://local.test${path}`), {});
     const payload = await response.json();

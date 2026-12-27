@@ -102,7 +102,7 @@ export function NavChart({ fund, portfolio, loading }: {
     </article>
     <div className="sideMetrics">
       <Metrics data={data}/>
-      <Industries portfolio={portfolio} loading={loading}/>
+      {!money && <Industries portfolio={portfolio} loading={loading}/>}
     </div>
   </>;
 }

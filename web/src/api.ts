@@ -1,4 +1,4 @@
-import type { DragonBoard, AIAnalysisResponse, AIChatMessage, AIChatResponse, AlipayFundChannel, FundData, FundPortfolioResponse, FundRealtime, FundSearchResponse, InvestorMemory, McpStatusResponse, NewsWorkspaceResponse, RealtimeMarketResponse, ReportsResponse, RiskWorkspaceResponse, SecurityQuotesResponse, ValuationResponse, WatchlistResponse } from "./types";
+import type { DragonBoard, AIAnalysisResponse, AIChatMessage, AIChatResponse, AlipayFundChannel, FundData, FundPortfolioResponse, FundRealtime, FundSearchResponse, InvestorMemory, NewsWorkspaceResponse, RealtimeMarketResponse, RiskWorkspaceResponse, SecurityQuotesResponse, ValuationResponse, WatchlistResponse } from "./types";
 
 async function readJson<T>(response: Response): Promise<T> {
   const payload = await response.json() as T & { error?: string };
@@ -96,24 +96,4 @@ export async function fetchValuation(code: string, signal?: AbortSignal, include
 export async function fetchFundNews(codes: string[], signal?: AbortSignal, review = false): Promise<NewsWorkspaceResponse> {
   const response = await fetch(`/api/funds/news?review=${review ? 1 : 0}&codes=${codesQuery(codes)}`, { signal, cache: "no-store" });
   return readJson<NewsWorkspaceResponse>(response);
-}
-
-export async function fetchReports(codes: string[], signal?: AbortSignal): Promise<ReportsResponse> {
-  const response = await fetch(`/api/reports?codes=${codesQuery(codes)}`, { signal, cache: "no-store" });
-  return readJson<ReportsResponse>(response);
-}
-
-export async function generateReport(codes: string[], type: "morning" | "evening", signal?: AbortSignal): Promise<ReportsResponse> {
-  const response = await fetch("/api/reports/generate", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ codes, type }),
-    signal,
-  });
-  return readJson<ReportsResponse>(response);
-}
-
-export async function fetchMcpStatus(signal?: AbortSignal): Promise<McpStatusResponse> {
-  const response = await fetch("/api/mcp/status", { signal, cache: "no-store" });
-  return readJson<McpStatusResponse>(response);
 }

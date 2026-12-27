@@ -53,7 +53,6 @@ export interface FundScore {
   total: number | null;
   label: string;
   dataCompleteness: number;
-  reasons: string[];
   factors: Array<{
     key: string;
     label: string;
@@ -61,11 +60,6 @@ export interface FundScore {
     score: number | null;
     detail: string;
   }>;
-  action: {
-    tone: "positive" | "neutral" | "caution" | "danger";
-    title: string;
-    steps: string[];
-  };
 }
 
 export interface DragonRow {
@@ -122,8 +116,18 @@ export interface QuantSummary {
   review: string;
 }
 
+export interface QuantSignal {
+  entry: "买入" | "维持空仓" | "暂不判断";
+  held: "加仓" | "持有" | "卖出" | "暂不判断";
+  reason: string;
+  review: string;
+  thresholds: { t20: number; t60: number; entryDrawdown: number; exitDrawdown: number } | null;
+}
+
 export interface FundData {
   quant: QuantSummary | null;
+  quantSignal: QuantSignal;
+  modelConfigured: boolean;
   stale: boolean;
   fromPage: boolean;
   historySource: string;
@@ -459,40 +463,4 @@ export interface NewsWorkspaceResponse {
   modelConfigured: boolean;
   retrievedAt: string;
   notice: string;
-}
-
-export interface GeneratedReport {
-  id: string;
-  type: "morning" | "evening";
-  title: string;
-  trigger: "manual" | "schedule";
-  generatedAt: string;
-  summary: string;
-  alerts: string[];
-  actions: Array<{ code: string; name: string; signal: string; steps: string[] }>;
-  sources: string[];
-  notice: string;
-}
-
-export interface ReportsResponse {
-  schedules: Array<{ type: "morning" | "evening"; label: string; time: string; enabled: boolean }>;
-  reports: GeneratedReport[];
-  timezone: string;
-  serverDate: string;
-  retrievedAt: string;
-  notice: string;
-  report?: GeneratedReport;
-}
-
-export interface McpProviderStatus {
-  provider: "eastmoney" | "hithink" | "alipay" | "rag" | "pages";
-  connected: boolean;
-  configured: boolean;
-  tools: string[];
-  error?: string;
-}
-
-export interface McpStatusResponse {
-  providers: McpProviderStatus[];
-  checkedAt: string;
 }
